@@ -431,6 +431,7 @@ export default function CardScanner({
           <select value={recognitionLanguage} disabled={scanning} onChange={(event) => setRecognitionLanguage(event.target.value)}>
             <option value="eng">English</option>
             <option value="jpn">Japanese</option>
+            <option value="chi_sim">Chinese</option>
           </select>
         </label>
       </div>
@@ -832,6 +833,12 @@ export default function CardScanner({
                   <span>{label}</span>
                   {key === 'effect_text' ? (
                     <textarea rows="3" value={field.value} onChange={(event) => updateField(key, event.target.value)} />
+                  ) : key === 'language' ? (
+                    <select value={field.value || 'English'} onChange={(event) => updateField(key, event.target.value)}>
+                      <option value="English">English</option>
+                      <option value="Japanese">Japanese</option>
+                      <option value="Chinese">Chinese</option>
+                    </select>
                   ) : (
                     <input value={field.value} onChange={(event) => updateField(key, event.target.value)} />
                   )}

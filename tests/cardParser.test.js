@@ -169,3 +169,9 @@ test('number-only OCR requires exactly two set digits and three collector digits
   ])
   assert.deepEqual(candidates.map((candidate) => candidate.number), ['EB01-001'])
 })
+
+
+test('recognizes Chinese card language from simplified Chinese script and selected OCR language', () => {
+  assert.equal(parseCardDetails('OP01-001 蒙奇·D·路飞').language.value, 'Chinese')
+  assert.equal(parseCardDetails('OP01-001 Card', [], 'chi_sim').language.value, 'Chinese')
+})
