@@ -180,9 +180,13 @@ function statusLabel(row, duplicate) {
 }
 
 function canApprove(row) {
+  const price = row.price_gbp === '' ? 0 : Number(row.price_gbp)
+  const quantity = row.stock_quantity === '' ? 1 : Number(row.stock_quantity)
   return Boolean(
     normalizeBulkCardNumber(row.details.card_number) === row.card_number &&
     String(row.details.name || '').trim() &&
+    Number.isFinite(price) && price >= 0 &&
+    Number.isInteger(quantity) && quantity >= 0 &&
     (row.selectedMatchId || row.manualVerified),
   )
 }
@@ -618,9 +622,18 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
 
                   {!row.catalogueDetails && <div className="bulk-card-lookup-manual">
                     <p className="eyebrow">MANUAL REVIEW</p>
-                    <p>No detailed catalogue printing has been selected. You can enter the details yourself and explicitly mark this row as manually checked.</p>
-                    <label className="form-field"><span>Card name / character *</span><input value={row.details.name} onChange={(event) => updateDetail(row.id, 'name', event.target.value)}/></label>
-                    <label className="form-field"><span>Card number</span><input value={row.details.card_number} onChange={(event) => updateDetail(row.id, 'card_number', event.target.value)}/></label>
+                    <p>No detailed catalogue printing has been selected. Enter or confirm the card details yourself, then explicitly mark this row as manually checked.</p>
+                    <div className="bulk-card-lookup-manual__fields">
+                      {BULK_CARD_REVIEW_FIELDS.map((field) => (
+                        <label className="form-field" key={field.key}>
+                          <span>{field.label}{field.key === 'name' ? ' *' : ''}</span>
+                          <input
+                            value={String(row.details[field.key] ?? '')}
+                            onChange={(event) => updateDetail(row.id, field.key, event.target.value)}
+                          />
+                        </label>
+                      ))}
+                    </div>
                   </div>}
 
                   <div className="bulk-card-lookup-inventory-fields">
@@ -654,10 +667,12 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
 
                   <div className="bulk-card-lookup-review__footer">
                     {row.catalogueDetails
-                      ? <button className="button button--outline" type="button" disabled={row.imported || !row.details.name.trim()} onClick={() => approveRow(row.id)}>Approve this card</button>
-                      : <button className="button button--outline" type="button" disabled={row.imported || !row.details.name.trim() || normalizeBulkCardNumber(row.details.card_number) !== row.card_number} onClick={() => approveRow(row.id, true)}>Mark manually verified</button>}
+                      ? <button className="button button--outline" type="button" disabled={row.imported || !canApprove(row)} onClick={() => approveRow(row.id)}>Approve this card</button>
+                      : <button className="button button--outline" type="button" disabled={row.imported || !canApprove({ ...row, manualVerified: true })} onClick={() => approveRow(row.id, true)}>Mark manually verified</button>}
                     {row.approved && <span className="bulk-card-lookup-approved"><Check size={14}/> Approved for import</span>}
                     {!row.details.name.trim() && <small>Card name is required before approval.</small>}
+                    {row.price_gbp !== '' && (!Number.isFinite(Number(row.price_gbp)) || Number(row.price_gbp) < 0) && <small className="form-error">Enter a valid non-negative selling price.</small>}
+                    {row.stock_quantity !== '' && (!Number.isInteger(Number(row.stock_quantity)) || Number(row.stock_quantity) < 0) && <small className="form-error">Quantity must be a whole number of zero or more.</small>}
                   </div>
                 </div>}
               </article>
