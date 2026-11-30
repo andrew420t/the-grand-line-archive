@@ -36,7 +36,7 @@ const capture = (text, expression) => {
 const cleanLabel = (value) => value.replace(/^[\s:：-]+|[\s:：-]+$/g, '').trim()
 
 const normalizeOcrCardNumberText = (source) => String(source || '').replace(
-  /\b(O?P|EB|ST|PRB)\s*[- ]?([O0-9]{1,3})\s*[-–]\s*(\d{3})\b/gi,
+  /\b(O?P|EB|ST|PRB)\s*[- ]?([O0-9]{1,3})\s*[-–]\s*(\d{3})/gi,
   (_, prefix, rawSetNumber, cardNumber) => {
     let setNumber = rawSetNumber.toUpperCase().replace(/O/g, '0')
     // OCR sometimes reads a leading zero as an extra character (OP O02, EB0O1, PRB O1).
@@ -64,7 +64,7 @@ export function parseCardDetails(text, recognizedLines = [], recognitionLanguage
 
   const cardNumber = capture(
     cardNumberSource.toUpperCase(),
-    /\b((?:OP|EB|ST|PRB)\s*-?\s*\d{1,2}|P)\s*-\s*(\d{3})\b/i,
+    /\b((?:OP|EB|ST|PRB)\s*-?\s*\d{1,2}|P)\s*-\s*(\d{3})/i,
   )
   const fullCardNumber = cardNumber
     ? cardNumberSource.match(/\b((?:OP|EB|ST|PRB)\s*-?\s*\d{1,2}|P)\s*-\s*(\d{3})\b/i)?.[0]
