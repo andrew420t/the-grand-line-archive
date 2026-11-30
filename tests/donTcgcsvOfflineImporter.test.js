@@ -75,6 +75,14 @@ test('blocks a printing that has no matching locator', () => {
   assert.ok(plan.errors.some(error => error.includes('no TCGCSV locator')));
 });
 
+test('blocks duplicate locators for a DON printing', () => {
+  const data = fixture();
+  data.locators.push({ ...data.locators[0], key: 'duplicate-locator-key' });
+  const plan = buildDonTcgcsvPlan(data);
+  assert.equal(plan.status, 'BLOCKED_VALIDATION');
+  assert.ok(plan.errors.some(error => error.includes('expected exactly one TCGCSV locator')));
+});
+
 test('rejects any source commit other than the pinned source', () => {
   const plan = buildDonTcgcsvPlan(fixture(), { sourceCommit: 'not-the-pinned-commit' });
   assert.equal(plan.status, 'BLOCKED_VALIDATION');
