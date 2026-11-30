@@ -97,6 +97,7 @@ function makeLookupRow(source, index, categories, sets) {
     selectedMatchId: '',
     manualVerified: false,
     approved: false,
+    reviewed: false,
     editedFields: [],
     status: source.issue ? 'invalid' : 'pending',
     issue: source.issue || '',
@@ -182,12 +183,15 @@ function statusLabel(row, duplicate) {
 function canApprove(row) {
   const price = row.price_gbp === '' ? 0 : Number(row.price_gbp)
   const quantity = row.stock_quantity === '' ? 1 : Number(row.stock_quantity)
+  const selectedMatch = row.matches.find((match) => match.id === row.selectedMatchId)
+  const verifiedCataloguePrinting = selectedMatch && !selectedMatch.officialImageOnly
   return Boolean(
+    row.reviewed &&
     normalizeBulkCardNumber(row.details.card_number) === row.card_number &&
     String(row.details.name || '').trim() &&
     Number.isFinite(price) && price >= 0 &&
     Number.isInteger(quantity) && quantity >= 0 &&
-    (row.selectedMatchId || row.manualVerified),
+    (verifiedCataloguePrinting || row.manualVerified),
   )
 }
 
@@ -264,7 +268,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
   const runOneLookup = async (row) => {
     if (!row.card_number || row.issue) return
     setRows((current) => updateRow(current, row.id, (item) => ({
-      ...item, status: 'looking', lookupError: '', approved: false, manualVerified: false,
+      ...item, status: 'looking', lookupError: '', approved: false, manualVerified: false, reviewed: false,
     })))
     try {
       const results = await findCatalogueMatches(row.card_number)
@@ -331,6 +335,11 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
   const useCatalogueValue = (rowId, field, value) => updateDetail(rowId, field, value)
 
   const approveRow = (rowId, manual = false) => {
+    const selected = rows.find((row) => row.id === rowId)
+    if (selected && duplicateKind(selected, rows, products, sets)) {
+      setError(`This card (${selected.card_number}) appears to be a duplicate in inventory or this batch. Resolve the duplicate before approving it.`)
+      return
+    }
     setRows((current) => updateRow(current, rowId, (row) => {
       const next = { ...row, manualVerified: manual || row.manualVerified }
       return canApprove(next) ? { ...next, approved: true } : next
@@ -338,7 +347,9 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
   }
 
   const approveEligible = () => {
-    setRows((current) => current.map((row) => canApprove(row) ? { ...row, approved: true } : row))
+    setRows((current) => current.map((row) =>
+      canApprove(row) && !duplicateKind(row, current, products, sets) ? { ...row, approved: true } : row,
+    ))
   }
 
   const removeRow = (rowId) => {
@@ -548,7 +559,10 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
                     <button className="button button--outline" type="button" disabled={!row.card_number || row.issue || lookupBusy || row.imported} onClick={() => runOneLookup(row)}>
                       <Search size={14}/> Lookup
                     </button>
-                    <button className="button button--outline" type="button" disabled={row.imported} onClick={() => setExpandedRow(expandable ? '' : row.id)}>
+                    <button className="button button--outline" type="button" disabled={row.imported} onClick={() => {
+                      setExpandedRow(expandable ? '' : row.id)
+                      if (!expandable) setRows((current) => updateRow(current, row.id, (item) => ({ ...item, reviewed: true })))
+                    }}>
                       {expandable ? 'Close review' : 'Review'} <ChevronDown size={14}/>
                     </button>
                     <button className="button button--outline bulk-card-lookup-remove" type="button" disabled={row.imported} aria-label={`Remove ${row.card_number || 'invalid row'}`} onClick={() => removeRow(row.id)}>
@@ -637,7 +651,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
                   </div>}
 
                   <div className="bulk-card-lookup-inventory-fields">
-                    <div><p className="eyebrow">INVENTORY DETAILS</p><p className="admin-muted">These values are not guessed by the card catalogue. Set them before importing.</p></div>
+                    <div><p className="eyebrow">INVENTORY DETAILS</p><p className="admin-muted">These values are not guessed by the card catalogue. Set them before importing. A blank price is saved as £0 and stays private.</p></div>
                     <label className="form-field"><span>Exact site set</span>
                       <select value={row.setId} disabled={row.imported} onChange={(event) => {
                         const chosen = sets.find((set) => String(set.id) === String(event.target.value))
@@ -667,9 +681,9 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
                   {row.details.catalogue_reference_image_url && <p className="bulk-card-lookup-image-source">Catalogue reference image will be retained: {row.details.catalogue_reference_image_source || 'Source not listed'}</p>}
 
                   <div className="bulk-card-lookup-review__footer">
-                    {row.catalogueDetails
-                      ? <button className="button button--outline" type="button" disabled={row.imported || !canApprove(row)} onClick={() => approveRow(row.id)}>Approve this card</button>
-                      : <button className="button button--outline" type="button" disabled={row.imported || !canApprove({ ...row, manualVerified: true })} onClick={() => approveRow(row.id, true)}>Mark manually verified</button>}
+                    {row.catalogueDetails && !row.matches.find((match) => match.id === row.selectedMatchId)?.officialImageOnly
+                      ? <button className="button button--outline" type="button" disabled={row.imported || !canApprove(row) || Boolean(duplicate)} onClick={() => approveRow(row.id)}>Approve this card</button>
+                      : <button className="button button--outline" type="button" disabled={row.imported || !canApprove({ ...row, manualVerified: true }) || Boolean(duplicate)} onClick={() => approveRow(row.id, true)}>Mark manually verified</button>}
                     {row.approved && <span className="bulk-card-lookup-approved"><Check size={14}/> Approved for import</span>}
                     {!row.details.name.trim() && <small>Card name is required before approval.</small>}
                     {row.price_gbp !== '' && (!Number.isFinite(Number(row.price_gbp)) || Number(row.price_gbp) < 0) && <small className="form-error">Enter a valid non-negative selling price.</small>}
