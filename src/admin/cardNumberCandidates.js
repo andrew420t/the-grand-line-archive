@@ -1,4 +1,4 @@
-const CARD_NUMBER_PATTERN = /\b(O?P|0P|EB|E8|ST|5T|PRB|PR8)\s*[-–— ]?\s*([O0-9]{1,3})\s*[-–—]\s*([O0-9]{3})\b/gi
+const CARD_NUMBER_PATTERN = /\b(O?P|0P|EB|E8|ST|5T|PRB|PR8)\s*[-–— ]?\s*([O0-9]{1,3})\s*[-–—]\s*([O0-9]{3})/gi
 const PROMO_NUMBER_PATTERN = /\bP\s*[-–—]\s*([O0-9]{3})\b/gi
 
 function normalizeCandidate(prefix, rawSet, rawNumber) {
