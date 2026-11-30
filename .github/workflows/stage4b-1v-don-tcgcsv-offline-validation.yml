@@ -39,7 +39,7 @@ jobs:
           set -euo pipefail
           test "$(git -C .source/koala-kollect-data rev-parse HEAD)" = "619965ec198047de519dc6eb098c7a56aed9bd58"
           test "$(git -C .source/koala-kollect-data rev-parse HEAD^{tree})" = "d0059fd77462cf377b9dfd65d87a6afabc76077f"
-          test "$(git -C .source/koala-kollect-data hash-object .source/koala-kollect-data/manifest.json)" = "5b76b3f0ceb268d1bf43bff7c5dd54ab438076e7"
+          test "$(git -C .source/koala-kollect-data rev-parse HEAD:manifest.json)" = "5b76b3f0ceb268d1bf43bff7c5dd54ab438076e7"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
