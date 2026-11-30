@@ -24,6 +24,7 @@ export default function AccountPage({
   onSignOut,
   onReload,
   onProfileUpdated,
+  onUserUpdated,
   onForgotPassword,
   onArchiveOrder,
 }) {
@@ -129,7 +130,7 @@ export default function AccountPage({
 
       {activeTab === 'settings' && (
         <section className="account-page__content">
-          <AccountSettings user={user} profile={profile} onProfileUpdated={onProfileUpdated} onForgotPassword={onForgotPassword} />
+          <AccountSettings user={user} profile={profile} onProfileUpdated={onProfileUpdated} onUserUpdated={onUserUpdated} onForgotPassword={onForgotPassword} />
         </section>
       )}
     </main>
