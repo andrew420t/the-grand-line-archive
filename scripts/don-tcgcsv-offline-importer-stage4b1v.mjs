@@ -61,6 +61,7 @@ export function buildDonTcgcsvPlan(data, {
   const designPlans = [];
   const printingPlans = [];
   const locatorPlans = [];
+  const locatorCountsByPrinting = new Map();
   const assignmentKeys = new Set();
 
   for (const design of donRows) {
@@ -136,6 +137,7 @@ export function buildDonTcgcsvPlan(data, {
   for (const locator of data.locators) {
     if (locator.site !== 'tcgcsv') errors.push(`Locator ${locator.key}: unexpected site`);
     if (!referencedPrintingKeys.has(locator.printing_key)) continue;
+    locatorCountsByPrinting.set(locator.printing_key, (locatorCountsByPrinting.get(locator.printing_key) || 0) + 1);
     parseTime(locator.first_seen_at, `Locator ${locator.key}`, errors);
     const printing = printingByKey.get(locator.printing_key);
     if (!printing) errors.push(`Locator ${locator.key}: printing missing`);
@@ -151,8 +153,8 @@ export function buildDonTcgcsvPlan(data, {
   }
 
   for (const printingKey of referencedPrintingKeys) {
-    const matches = data.locators.filter(row => row.printing_key === printingKey);
-    if (matches.length === 0) errors.push(`DON printing ${printingKey}: no TCGCSV locator`);
+    const count = locatorCountsByPrinting.get(printingKey) || 0;
+    if (count !== 1) errors.push(`DON printing ${printingKey}: expected exactly one TCGCSV locator, found ${count}`);
   }
 
   const counts = {
