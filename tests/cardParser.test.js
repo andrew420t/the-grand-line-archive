@@ -128,3 +128,43 @@ test('card detail parser trims OCR suffixes after the three-digit collector numb
   assert.equal(parseCardDetails('OP05-06743').card_number.value, 'OP05-067')
   assert.equal(parseCardDetails('EB01-0148').card_number.value, 'EB01-014')
 })
+
+test('number-only OCR accepts only OP/EB plus two set digits, dash and three card digits', async () => {
+  const { extractOpEbCardNumberCandidates } = await import('../src/admin/cardNumberCandidates.js')
+  const cases = [
+    ['OP05-067', 'OP05-067'],
+    ['EB01-014', 'EB01-014'],
+    ['POP05-06756 3 57', 'OP05-067'],
+    ['P OP05-067', 'OP05-067'],
+    ['0P05-067', 'OP05-067'],
+    ['E801-014', 'EB01-014'],
+    ['OP O5-067', 'OP05-067'],
+    ['EB01-0O4', 'EB01-004'],
+  ]
+  for (const [text, expected] of cases) {
+    assert.equal(extractOpEbCardNumberCandidates([{ text, confidence: 25 }])[0]?.number, expected, `expected ${text} to resolve to ${expected}`)
+  }
+})
+
+test('number-only OCR ignores rarity text and does not accept non-OP/EB card prefixes', async () => {
+  const { extractOpEbCardNumberCandidates } = await import('../src/admin/cardNumberCandidates.js')
+  const candidates = extractOpEbCardNumberCandidates([
+    { text: 'SP P OP05-067 SEC 2', confidence: 40 },
+    { text: 'ST01-001', confidence: 95 },
+    { text: 'PRB01-001', confidence: 95 },
+    { text: 'P-001', confidence: 95 },
+  ])
+  assert.equal(candidates.length, 1)
+  assert.equal(candidates[0].number, 'OP05-067')
+})
+
+test('number-only OCR requires exactly two set digits and three collector digits', async () => {
+  const { extractOpEbCardNumberCandidates } = await import('../src/admin/cardNumberCandidates.js')
+  const candidates = extractOpEbCardNumberCandidates([
+    { text: 'OP5-067', confidence: 95 },
+    { text: 'OP005-067', confidence: 95 },
+    { text: 'OP05-67', confidence: 95 },
+    { text: 'EB01-001', confidence: 95 },
+  ])
+  assert.deepEqual(candidates.map((candidate) => candidate.number), ['EB01-001'])
+})
