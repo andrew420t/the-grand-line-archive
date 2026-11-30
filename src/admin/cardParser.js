@@ -67,7 +67,7 @@ export function parseCardDetails(text, recognizedLines = [], recognitionLanguage
     /\b((?:OP|EB|ST|PRB)\s*-?\s*\d{1,2}|P)\s*-\s*(\d{3})/i,
   )
   const fullCardNumber = cardNumber
-    ? cardNumberSource.match(/\b((?:OP|EB|ST|PRB)\s*-?\s*\d{1,2}|P)\s*-\s*(\d{3})\b/i)?.[0]
+    ? cardNumberSource.match(/\b((?:OP|EB|ST|PRB)\s*-?\s*\d{1,2}|P)\s*-\s*(\d{3})/i)?.[0]
     : ''
   if (fullCardNumber) {
     const normalized = fullCardNumber.toUpperCase().replace(/\s+/g, '').replace(/-/g, '-')
