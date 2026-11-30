@@ -6,8 +6,8 @@ import WantedPosterAvatar from './WantedPosterAvatar'
 import WantedPosterPicker from './WantedPosterPicker'
 
 export default function AccountSettings({ user, profile, onProfileUpdated, onForgotPassword }) {
-  const [displayName, setDisplayName] = useState(profile?.display_name || user?.user_metadata?.full_name || '')
-  const [avatarKey, setAvatarKey] = useState(profile?.avatar_key || user?.user_metadata?.avatar_key || 'luffy')
+  const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || user?.user_metadata?.full_name || profile?.display_name || '')
+  const [avatarKey, setAvatarKey] = useState(user?.user_metadata?.avatar_key || profile?.avatar_key || 'luffy')
   const [newEmail, setNewEmail] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -16,8 +16,8 @@ export default function AccountSettings({ user, profile, onProfileUpdated, onFor
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
-    setDisplayName(profile?.display_name || user?.user_metadata?.full_name || '')
-    setAvatarKey(profile?.avatar_key || user?.user_metadata?.avatar_key || 'luffy')
+    setDisplayName(user?.user_metadata?.display_name || user?.user_metadata?.full_name || profile?.display_name || '')
+    setAvatarKey(user?.user_metadata?.avatar_key || profile?.avatar_key || 'luffy')
   }, [profile, user])
 
   const saveProfile = async (event) => {

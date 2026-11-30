@@ -52,8 +52,8 @@ export default function AccountPage({
     )
   }
 
-  const displayName = profile?.display_name || user.user_metadata?.display_name || user.user_metadata?.full_name || 'Archive member'
-  const avatarKey = profile?.avatar_key || user.user_metadata?.avatar_key || 'luffy'
+  const displayName = user.user_metadata?.display_name || user.user_metadata?.full_name || profile?.display_name || 'Archive member'
+  const avatarKey = user.user_metadata?.avatar_key || profile?.avatar_key || 'luffy'
 
   return (
     <main className="page-width account-page">
