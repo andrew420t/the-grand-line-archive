@@ -6685,7 +6685,7 @@ h2 em {
 .bulk-card-lookup-upload__heading > span { display:inline-flex; align-items:center; gap:7px; color:var(--muted); font-size:11px; }
 .bulk-card-lookup-upload textarea {
   display:block; width:100%; min-height:124px; padding:12px; border:1px solid var(--line);
-  border-radius:0; background:#10100e; color:var(--cream); font:12px/1.6 inherit; resize:vertical;
+  border-radius:0; background:#10100e; color:var(--cream); font:inherit; font-size:12px; line-height:1.6; resize:vertical;
 }
 .bulk-card-lookup-upload__actions,
 .bulk-card-lookup-toolbar__actions {
