@@ -313,10 +313,32 @@ export default function QuickAddPanel({
       }
 
       const selectedSet = sets.find((set) => String(set.id) === String(form.set_id))
-      const setFromCodeId = resolveSetIdForCode(sets, form.set_code)
+      let setFromCodeId = resolveSetIdForCode(sets, form.set_code)
+      // The in-memory sets list can be stale after sets are imported/added in
+      // another admin tab. Recheck the connected database before rejecting a
+      // valid set code.
+      if (form.set_code.trim() && !selectedSet?.id && !setFromCodeId) {
+        const { data: matchingRows, error: setLookupError } = await supabase
+          .from('sets')
+          .select('id,code')
+          .ilike('code', form.set_code.trim())
+          .limit(10)
+        if (setLookupError) {
+          throw new Error(`Could not verify set code "${form.set_code}": ${setLookupError.message}`)
+        }
+        const normalizedCode = String(form.set_code).toUpperCase().replace(/[^A-Z0-9]/g, '')
+        const exactRows = (matchingRows || []).filter((set) =>
+          String(set.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === normalizedCode,
+        )
+        if (exactRows.length === 1) {
+          setFromCodeId = exactRows[0].id
+        } else if (exactRows.length > 1) {
+          throw new Error(`More than one set matches "${form.set_code}". Please resolve the duplicate set entries before saving.`)
+        }
+      }
       const resolvedSetId = selectedSet?.id || setFromCodeId
       if (form.set_code.trim() && !resolvedSetId) {
-        throw new Error(`No existing set matches code "${form.set_code}". Select the correct set or add it to the sets table first.`)
+        throw new Error(`Set "${form.set_code}" is not present in the connected database. Add/import that set under Collections and Sets, then retry. No product was saved.`)
       }
 
       const optionalValues = {
