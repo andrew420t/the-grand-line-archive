@@ -58,7 +58,7 @@ export function extractCardNumberCandidates(readings = []) {
 }
 
 
-const OP_EB_CARD_NUMBER_PATTERN = /P?(OP|0P|EB|E8)\s*([O0-9]{2})\s*[-–—]\s*([O0-9]{3})/gi
+const OP_EB_CARD_NUMBER_PATTERN = /P?(OP|0P|5P|EB|E8)\s*([O0-9]{2})\s*[-–—]\s*([O0-9]{3})/gi
 
 function normalizeOpEbCandidate(prefix, rawSet, rawNumber) {
   const normalizedPrefix = prefix.toUpperCase().replace(/^(?:0P|5P)$/, 'OP').replace(/^E8$/, 'EB')
