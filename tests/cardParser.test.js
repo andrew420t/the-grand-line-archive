@@ -110,3 +110,21 @@ test('normalizes common OCR confusions in card-number prefixes', async () => {
     assert.equal(extractCardNumberCandidates([{ text, confidence: 90 }])[0]?.number, expected)
   }
 })
+
+test('keeps only the first three card-number digits when OCR appends nearby noise', async () => {
+  const { extractCardNumberCandidates } = await import('../src/admin/cardNumberCandidates.js')
+  const cases = [
+    ['OP05-06743', 'OP05-067'],
+    ['EB01-0148', 'EB01-014'],
+    ['OP05-067NET', 'OP05-067'],
+  ]
+  for (const [text, expected] of cases) {
+    const candidates = extractCardNumberCandidates([{ text, confidence: 14 }])
+    assert.equal(candidates[0]?.number, expected, `expected ${text} to resolve to ${expected}`)
+  }
+})
+
+test('card detail parser trims OCR suffixes after the three-digit collector number', () => {
+  assert.equal(parseCardDetails('OP05-06743').card_number.value, 'OP05-067')
+  assert.equal(parseCardDetails('EB01-0148').card_number.value, 'EB01-014')
+})
