@@ -32,7 +32,7 @@ function fixture() {
     donSets[cardIndex].printing_keys.push(printingKey);
     printings.push({
       key: printingKey, card_key: cardKey, site: 'tcgcsv', rarity: 'DON',
-      variant: ['normal', 'foil', 'gold'][i % 3],
+      variant: i < 85 ? 'normal' : i < 235 ? 'foil' : 'gold',
       image_url: `https://tcgplayer-cdn.tcgplayer.com/product/${i}_in_1000x1000.jpg`,
       first_seen_at: '2026-10-09T01:15:21Z'
     });
@@ -50,7 +50,7 @@ test('reconciles pinned DON design, observation, printing and locator population
   assert.deepEqual(plan.counts, {
     donDesigns: 165, observations: 165, distinctDonPrintingKeys: 308,
     matchedPrintings: 308, matchedLocators: 308, setAssignments: 308,
-    printingVariants: { foil: 103, gold: 102, normal: 103 }
+    printingVariants: { foil: 150, gold: 73, normal: 85 }
   });
   assert.equal(plan.safeguards.databaseWritesPerformed, 0);
   assert.equal(plan.safeguards.databaseConnectionUsed, false);
@@ -86,7 +86,7 @@ test('blocks a printing that has no matching locator', () => {
   data.locators.pop();
   const plan = buildDonTcgcsvPlan(data);
   assert.equal(plan.status, 'BLOCKED_VALIDATION');
-  assert.ok(plan.errors.some(error => error.includes('no TCGCSV locator')));
+  assert.ok(plan.errors.some(error => error.includes('expected exactly one TCGCSV locator, found 0')));
 });
 
 test('blocks duplicate locators for a DON printing', () => {
