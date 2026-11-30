@@ -1,3 +1,12 @@
+// Keep every product status aligned with the products_status_check constraint.
+export const PRODUCT_STATUS = Object.freeze({
+  PUBLIC: 'active',
+  PRIVATE: 'inactive',
+  SOLD_OUT: 'sold_out',
+})
+
+export const PRODUCT_STATUS_OPTIONS = Object.values(PRODUCT_STATUS)
+
 // These keys identify the exact catalogue printing. Reference image URLs and
 // their source labels are intentionally not included: editing a card field must
 // not discard the SAMPLE artwork already selected by the administrator.
@@ -222,7 +231,8 @@ export function buildNewProductPayload(form, setId, includeCardDetails) {
     image_url: null,
     featured: Boolean(form.featured),
     condition: form.condition,
-    status: 'draft',
+    // New inventory stays private until an admin explicitly posts it.
+    status: PRODUCT_STATUS.PRIVATE,
     created_at: timestamp,
     updated_at: timestamp,
   }
