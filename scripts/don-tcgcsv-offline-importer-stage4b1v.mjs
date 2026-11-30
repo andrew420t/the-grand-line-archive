@@ -115,7 +115,9 @@ export function buildDonTcgcsvPlan(data, {
       errors.push(`DON printing ${printingKey}: TCGCSV printing missing`);
       continue;
     }
-    if (printing.card_key !== [...donByCard.values()].find(row => (row.printing_keys || []).includes(printingKey))?.key) {\n      errors.push(`DON printing ${printingKey}: card identity does not match its DON design association`);\n    }\n    if (printing.site !== 'tcgcsv' || printing.rarity !== 'DON') {
+    if (printing.card_key !== [...donByCard.values()].find(row => (row.printing_keys || []).includes(printingKey))?.key) {
+      errors.push(`DON printing ${printingKey}: card identity does not match its DON design association`);
+    }\n    if (printing.site !== 'tcgcsv' || printing.rarity !== 'DON') {
       errors.push(`DON printing ${printingKey}: unexpected site or rarity`);
     }
     if (!donByCard.has(printing.card_key)) errors.push(`DON printing ${printingKey}: card is not in DON design source`);
