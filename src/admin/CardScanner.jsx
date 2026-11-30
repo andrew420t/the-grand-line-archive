@@ -58,8 +58,8 @@ export default function CardScanner({
   const manualCropGeometryIsValid = (
     Number(manualCropPercent.x) >= 0 &&
     Number(manualCropPercent.y) >= 0 &&
-    Number(manualCropPercent.width) >= 12 &&
-    Number(manualCropPercent.height) >= 12 &&
+    Number(manualCropPercent.width) >= (scanMode === 'number-only' ? 1 : 12) &&
+    Number(manualCropPercent.height) >= (scanMode === 'number-only' ? 1 : 12) &&
     Number(manualCropPercent.x) + Number(manualCropPercent.width) <= 100 &&
     Number(manualCropPercent.y) + Number(manualCropPercent.height) <= 100
   )
@@ -185,7 +185,7 @@ export default function CardScanner({
         ? Object.fromEntries(Object.entries(manualCropPercent).map(([key, value]) => [key, Number(value) / 100]))
         : null
       const numberRegions = scanMode === 'number-only' && manualCropEnabled
-        ? [{ label: 'Manual number-area crop', file: await prepareManualCardCropFile(frontPhoto.file, manualCrop, manualCropConfirmed) }]
+        ? [{ label: 'Manual number-area crop', file: await prepareManualCardCropFile(frontPhoto.file, manualCrop, manualCropConfirmed, scanMode) }]
         : await prepareCardNumberRegions(frontPhoto.file, manualCrop, manualCropConfirmed)
       const numberResults = await Promise.all(numberRegions.map(async (region) => {
         const { data: regionData } = await worker.recognize(region.file, { tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-' }, { blocks: true })
@@ -205,7 +205,7 @@ export default function CardScanner({
       setNumberCandidates(candidates)
       const data = scanMode === 'number-only'
         ? { text: '', lines: [], blocks: [] }
-        : await worker.recognize(await prepareManualCardCropFile(frontPhoto.file, manualCrop, manualCropConfirmed), {}, { blocks: true }).then((result) => result.data)
+        : await worker.recognize(await prepareManualCardCropFile(frontPhoto.file, manualCrop, manualCropConfirmed, scanMode), {}, { blocks: true }).then((result) => result.data)
       const lines = data.lines || (data.blocks || []).flatMap((block) =>
         (block.paragraphs || []).flatMap((paragraph) => paragraph.lines || []),
       )
@@ -497,13 +497,13 @@ export default function CardScanner({
               </label>
             ))}
             <button className="button button--quiet" type="button" disabled={scanning} onClick={() => { setManualCropPercent({ x: 0, y: 0, width: 100, height: 100 }); clearCropConfirmation(); setManualCropSelectionMade(false) }}>Reset full photo</button>
-            <p className="scanner-manual-crop__note">{manualCropGeometryIsValid ? 'Crop dimensions are valid. Visually verify that all card edges are inside this area.' : 'Select a larger area: width and height must each be at least 12%, and the crop must stay within the photo.'}</p>
+            <p className="scanner-manual-crop__note">{manualCropGeometryIsValid ? (scanMode === 'number-only' ? 'Number crop is valid. Keep the printed card number fully inside the selection.' : 'Crop dimensions are valid. Visually verify that all card edges are inside this area.') : (scanMode === 'number-only' ? 'Select the printed number area. Number-only crops can be as small as 1% in each dimension and must stay within the photo.' : 'Select a larger area: width and height must each be at least 12%, and the crop must stay within the photo.')}</p>
             <label className="scanner-manual-crop__confirm"><input type="checkbox" checked={manualCropConfirmed} disabled={scanning || !frontPhoto || !manualCropGeometryIsValid || !manualCropSelectionMade} onChange={(event) => { setManualCropConfirmed(event.target.checked); setManualCropConfirmedForFile(event.target.checked ? frontPhoto.file : null) }} /><span>{scanMode === 'number-only' ? 'I confirm the crop contains the printed card number.' : 'I confirm the crop contains the entire card and avoids unrelated background.'}</span></label>
           </div>
         )}
         {!manualCropEnabled && <p className="scanner-manual-crop__required-note">Manual crop is off. The scanner will use the full original photo.</p>}
         {manualCropEnabled && !manualCropSelectionMade && <p className="scanner-manual-crop__required-note">Draw a crop rectangle or edit the percentage fields first. The full photo can be selected if it contains only the card.</p>}
-        {manualCropEnabled && manualCropSelectionMade && !manualCropConfirmed && <p className="scanner-manual-crop__required-note">Confirm that the selection includes all card edges before scanning.</p>}
+        {manualCropEnabled && manualCropSelectionMade && !manualCropConfirmed && <p className="scanner-manual-crop__required-note">Confirm that the selection contains the printed card number before scanning.</p>}
       </section>
 
       {numberReadings.length > 0 && (

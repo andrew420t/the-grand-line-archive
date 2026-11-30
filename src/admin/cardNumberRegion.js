@@ -1,30 +1,30 @@
-export function validateManualCardCrop(crop, imageWidth, imageHeight) {
+export function validateManualCardCrop(crop, imageWidth, imageHeight, cropMode = 'full-card') {
   if (!crop || !Number.isFinite(imageWidth) || !Number.isFinite(imageHeight) || imageWidth <= 0 || imageHeight <= 0) return null
   const values = [crop.x, crop.y, crop.width, crop.height].map(Number)
   if (!values.every(Number.isFinite)) return null
   const [x, y, width, height] = values
   if (x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > 1 || y + height > 1) return null
-  // Reject tiny selections: they are unlikely to contain the whole card and
-  // can amplify background/noise into misleading OCR.
-  if (width < 0.12 || height < 0.12) return null
+  const numberOnly = cropMode === 'number-only'
+  // A number-only selection is deliberately much smaller than a full-card
+  // crop. Keep a small normalized floor plus an absolute pixel floor so a
+  // finger tap or a handful of noisy pixels cannot become an OCR input.
+  const minimumWidth = numberOnly ? 0.01 : 0.12
+  const minimumHeight = numberOnly ? 0.01 : 0.12
+  if (width < minimumWidth || height < minimumHeight) return null
   const pixelWidth = Math.round(width * imageWidth)
   const pixelHeight = Math.round(height * imageHeight)
-  // A normalized crop can still be only a few pixels when the source is tiny.
-  // Enforce a modest absolute floor before enlarging it for OCR.
-  if (pixelWidth < 64 || pixelHeight < 64) return null
+  if (pixelWidth < (numberOnly ? 24 : 64) || pixelHeight < (numberOnly ? 12 : 64)) return null
   const pixelX = Math.min(imageWidth - 1, Math.round(x * imageWidth))
   const pixelY = Math.min(imageHeight - 1, Math.round(y * imageHeight))
   return {
     x: pixelX,
     y: pixelY,
-    // Rounding the origin and size independently can exceed the image by one
-    // pixel at an exact edge. Clamp the origin and size to source bounds.
     width: Math.max(1, Math.min(pixelWidth, imageWidth - pixelX)),
     height: Math.max(1, Math.min(pixelHeight, imageHeight - pixelY)),
   }
 }
 
-export function requireConfirmedManualCardCrop(crop, imageWidth, imageHeight, confirmed) {
+export function requireConfirmedManualCardCrop(crop, imageWidth, imageHeight, confirmed, cropMode = 'full-card') {
   // A null crop means manual cropping is disabled: scan the complete photo.
   // An explicit crop object is always treated as a user-selected region and
   // still requires confirmation before any OCR work can use it.
@@ -34,13 +34,17 @@ export function requireConfirmedManualCardCrop(crop, imageWidth, imageHeight, co
     }
     return { x: 0, y: 0, width: Math.floor(imageWidth), height: Math.floor(imageHeight) }
   }
-  if (!confirmed) throw new Error('Confirm that the crop contains the entire card before scanning.')
-  const bounds = validateManualCardCrop(crop, imageWidth, imageHeight)
-  if (!bounds) throw new Error('The manual card crop is invalid or too small for OCR.')
+  if (!confirmed) throw new Error(cropMode === 'number-only'
+    ? 'Confirm that the crop contains the printed card number before scanning.'
+    : 'Confirm that the crop contains the entire card before scanning.')
+  const bounds = validateManualCardCrop(crop, imageWidth, imageHeight, cropMode)
+  if (!bounds) throw new Error(cropMode === 'number-only'
+    ? 'The number crop is too small to read or extends outside the photograph.'
+    : 'The manual card crop is invalid or too small for OCR.')
   return bounds
 }
 
-export async function prepareManualCardCropFile(file, crop, confirmed = false) {
+export async function prepareManualCardCropFile(file, crop, confirmed = false, cropMode = 'full-card') {
   if (!file?.type?.startsWith('image/')) throw new Error('Choose a supported card photograph.')
   const sourceUrl = URL.createObjectURL(file)
   try {
@@ -50,7 +54,24 @@ export async function prepareManualCardCropFile(file, crop, confirmed = false) {
       element.onerror = () => reject(new Error('The card photograph could not be opened.'))
       element.src = sourceUrl
     })
-    const canvas = createManualCropCanvas(image, crop, confirmed)
+    if (cropMode === 'number-only' && crop != null) {
+      const bounds = requireConfirmedManualCardCrop(crop, image.width, image.height, confirmed, cropMode)
+      // Add a little breathing room around the printed number, clamp it to the
+      // original photo, then grayscale, enhance contrast, sharpen and upscale.
+      const padX = Math.max(2, Math.round(bounds.width * 0.08))
+      const padY = Math.max(2, Math.round(bounds.height * 0.12))
+      const left = Math.max(0, bounds.x - padX)
+      const top = Math.max(0, bounds.y - padY)
+      const right = Math.min(image.width, bounds.x + bounds.width + padX)
+      const bottom = Math.min(image.height, bounds.y + bounds.height + padY)
+      return await createEnhancedCrop(image, {
+        x: left / image.width,
+        y: top / image.height,
+        width: (right - left) / image.width,
+        height: (bottom - top) / image.height,
+      }, 'manual-card-number-crop.jpg')
+    }
+    const canvas = createManualCropCanvas(image, crop, confirmed, cropMode)
     const output = await new Promise((resolve, reject) => canvas.toBlob(
       (blob) => blob
         ? resolve(new File([blob], 'manual-card-crop.jpg', { type: 'image/jpeg' }))
@@ -64,8 +85,8 @@ export async function prepareManualCardCropFile(file, crop, confirmed = false) {
   }
 }
 
-function createManualCropCanvas(image, crop, confirmed = false) {
-  const bounds = requireConfirmedManualCardCrop(crop, image.width, image.height, confirmed)
+function createManualCropCanvas(image, crop, confirmed = false, cropMode = 'full-card') {
+  const bounds = requireConfirmedManualCardCrop(crop, image.width, image.height, confirmed, cropMode)
   const canvas = document.createElement('canvas')
   canvas.width = bounds.width
   canvas.height = bounds.height

@@ -98,3 +98,25 @@ test('confirmed crop guard rejects unconfirmed and invalid crop geometry', () =>
     x: 100, y: 100, width: 800, height: 800,
   })
 })
+
+test('number-only manual crop accepts a small printed-number region below the full-card 12 percent minimum', () => {
+  const crop = { x: 0.63, y: 0.90, width: 0.18, height: 0.073 }
+  assert.deepEqual(validateManualCardCrop(crop, 710, 1536, 'number-only'), {
+    x: 447, y: 1382, width: 128, height: 112,
+  })
+  assert.equal(validateManualCardCrop(crop, 710, 1536, 'full-card'), null)
+})
+
+test('number-only crop still rejects selections that are too tiny or outside the photo', () => {
+  assert.equal(validateManualCardCrop({ x: 0, y: 0, width: 0.005, height: 0.08 }, 1000, 1000, 'number-only'), null)
+  assert.equal(validateManualCardCrop({ x: 0, y: 0, width: 0.02, height: 0.02 }, 1000, 1000, 'number-only'), null)
+  assert.equal(validateManualCardCrop({ x: 0.98, y: 0.9, width: 0.03, height: 0.05 }, 1000, 1000, 'number-only'), null)
+})
+
+test('number-only crop confirmation is separate from full-card confirmation', () => {
+  const crop = { x: 0.63, y: 0.9, width: 0.18, height: 0.073 }
+  assert.throws(() => requireConfirmedManualCardCrop(crop, 710, 1536, false, 'number-only'), /printed card number/)
+  assert.deepEqual(requireConfirmedManualCardCrop(crop, 710, 1536, true, 'number-only'), {
+    x: 447, y: 1382, width: 128, height: 112,
+  })
+})
