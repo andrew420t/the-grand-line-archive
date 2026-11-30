@@ -410,21 +410,23 @@ export default function QuickAddPanel({
 
       if (photosForThisProduct.length) await ensurePhotoStorageReady()
       const payload = buildNewProductPayload(form, resolvedSetId, extendedColumnsReady)
+      // The payload already contains its UUID. Do not request the inserted
+      // row back: INSERT ... RETURNING unnecessarily requires the new row to
+      // pass a SELECT policy as well as the INSERT policy.
       const result = await supabase
         .from('products')
         .insert(payload)
-        .select('*')
-        .single()
       if (result.error) {
         throw new Error(`Product was not saved: ${result.error.message}`)
       }
 
+      const createdProductId = payload.id
       if (photosForThisProduct.length) {
         try {
-          await savePhotosForProduct(result.data.id, photosForThisProduct)
+          await savePhotosForProduct(createdProductId, photosForThisProduct)
         } catch (photoError) {
-          setPartialProductId(result.data.id)
-          setError(`Product ${result.data.id} was saved, but its photographs were not fully linked: ${photoError.message}. Keep this form open and retry the photo upload to avoid creating a duplicate product.`)
+          setPartialProductId(createdProductId)
+          setError(`Product ${createdProductId} was saved, but its photographs were not fully linked: ${photoError.message}. Keep this form open and retry the photo upload to avoid creating a duplicate product.`)
           return
         }
       }

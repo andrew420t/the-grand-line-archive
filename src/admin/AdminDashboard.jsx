@@ -44,7 +44,7 @@ import { findCatalogueMatches, catalogueMatchToForm } from './cardCatalogue'
 import CatalogueMatchCard from './CatalogueMatchCard'
 import CatalogueLanguageButtons from './CatalogueLanguageButtons'
 import { buildProductEditPayload, filterInventoryProducts, parseInventoryStockUpdate, productDeleteFailure, productUpdateFailure, saveProductBulkCategory } from './productEditPayload'
-import { buildReferenceLibraryScanFields, findSetCodeMatches } from './productSchema'
+import { buildReferenceLibraryScanFields, findSetCodeMatches, PRODUCT_STATUS, PRODUCT_STATUS_OPTIONS } from './productSchema'
 
 const blankScanFields = () =>
   Object.fromEntries(
@@ -514,7 +514,7 @@ function ProductsSection({ products, categories, sets, onRefresh }) {
     }
     const currentStatus = String(product.raw?.status || '').trim().toLowerCase()
     const willPublish = currentStatus !== 'active'
-    const nextStatus = willPublish ? 'active' : 'draft'
+    const nextStatus = willPublish ? PRODUCT_STATUS.PUBLIC : PRODUCT_STATUS.PRIVATE
     const actionLabel = willPublish ? 'post to the public Archive' : 'remove from the public Archive'
     if (!window.confirm(`Are you sure you want to ${actionLabel}: "${product.name}"?`)) return
 
@@ -692,7 +692,7 @@ const productEditFields = [
   { key: 'set_id', label: 'Set', columns: ['set_id'], select: 'sets' },
   { key: 'featured', label: 'Featured product', columns: ['featured'], checkbox: true },
   { key: 'is_bulk', label: 'Bulk inventory category', columns: ['is_bulk'], checkbox: true, button: true },
-  { key: 'status', label: 'Status', columns: ['status'], options: ['active', 'draft', 'archived'] },
+  { key: 'status', label: 'Status', columns: ['status'], options: PRODUCT_STATUS_OPTIONS },
   { key: 'slug', label: 'Slug', columns: ['slug'] },
   { key: 'variant_label', label: 'Variant label', columns: ['variant_label'] },
 ]
