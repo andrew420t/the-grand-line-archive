@@ -9,6 +9,8 @@ import { findRememberedCardImage, findSharedRememberedCardImage, rememberVerifie
 import { prepareCardNumberRegions, prepareManualCardCropFile } from './cardNumberRegion'
 import { extractCardNumberCandidates } from './cardNumberCandidates'
 
+const DEFAULT_NUMBER_ONLY_CROP = Object.freeze({ x: 60, y: 88, width: 22, height: 10 })
+
 const confidenceLabel = (field) => {
   if (!field.value) return 'Not detected'
   if (field.confidence >= 82) return 'High confidence'
@@ -73,11 +75,17 @@ export default function CardScanner({
   }
 
   useEffect(() => {
-    setManualCropPercent({ x: 0, y: 0, width: 100, height: 100 })
+    const numberOnly = scanMode === 'number-only'
+    // OP/EB collector numbers occupy a consistent lower-right band in these
+    // card photos. Preselect it for number-only scans, but retain confirmation.
+    setManualCropPercent(numberOnly
+      ? { ...DEFAULT_NUMBER_ONLY_CROP }
+      : { x: 0, y: 0, width: 100, height: 100 })
+    setManualCropEnabled(numberOnly)
     setManualCropConfirmed(false)
     setManualCropConfirmedForFile(null)
-    setManualCropSelectionMade(false)
-  }, [frontPhoto?.file])
+    setManualCropSelectionMade(numberOnly)
+  }, [frontPhoto?.file, scanMode])
 
   const updateField = (key, value) => {
     setFields((current) => ({
@@ -445,7 +453,7 @@ export default function CardScanner({
         </div>
         {manualCropEnabled && frontPhoto?.previewUrl && (
           <div className="scanner-manual-crop__preview-instructions">
-            Drag across the photo to select either the whole card (full-card mode) or just the printed card-number area (number-only mode).
+            Number-only mode preselects the usual lower-right card-number position. Check the highlighted area and adjust it if this photo is framed differently; full-card mode lets you draw your own crop.
           </div>
         )}
         {manualCropEnabled && frontPhoto?.previewUrl && (
