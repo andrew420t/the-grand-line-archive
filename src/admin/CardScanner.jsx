@@ -533,17 +533,17 @@ export default function CardScanner({
                 <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2 }}>
                   <div style={{ position: 'absolute', inset: '0 0 59% 0', background: 'rgba(0,0,0,0.48)' }} />
                   <div style={{ position: 'absolute', inset: '59% 0 0 0', background: 'rgba(0,0,0,0.48)' }} />
-                  <div style={{ position: 'absolute', left: 0, top: '41%', width: '8%', height: '18%', background: 'rgba(0,0,0,0.48)' }} />
-                  <div style={{ position: 'absolute', right: 0, top: '41%', width: '8%', height: '18%', background: 'rgba(0,0,0,0.48)' }} />
+                  <div style={{ position: 'absolute', left: 0, top: '41%', width: '29%', height: '18%', background: 'rgba(0,0,0,0.48)' }} />
+                  <div style={{ position: 'absolute', right: 0, top: '41%', width: '29%', height: '18%', background: 'rgba(0,0,0,0.48)' }} />
                 </div>
                 <div
                   ref={numberViewfinderFrameRef}
                   style={{
                     position: 'absolute',
                     zIndex: 3,
-                    left: '8%',
+                    left: '29%',
                     top: '41%',
-                    width: '84%',
+                    width: '42%',
                     height: '18%',
                     boxSizing: 'border-box',
                     border: '3px solid #d9b66f',
