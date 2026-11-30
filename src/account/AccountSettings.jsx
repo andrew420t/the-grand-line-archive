@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 import WantedPosterAvatar from './WantedPosterAvatar'
 import WantedPosterPicker from './WantedPosterPicker'
 
-export default function AccountSettings({ user, profile, onProfileUpdated, onForgotPassword }) {
+export default function AccountSettings({ user, profile, onProfileUpdated, onUserUpdated, onForgotPassword }) {
   const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || user?.user_metadata?.full_name || profile?.display_name || '')
   const [avatarKey, setAvatarKey] = useState(user?.user_metadata?.avatar_key || profile?.avatar_key || 'luffy')
   const [newEmail, setNewEmail] = useState('')
@@ -16,9 +16,12 @@ export default function AccountSettings({ user, profile, onProfileUpdated, onFor
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
+    // Initialise when the signed-in account changes, not whenever Auth/profile
+    // refreshes. A background refresh must never overwrite a poster the user
+    // has just selected in this form.
     setDisplayName(user?.user_metadata?.display_name || user?.user_metadata?.full_name || profile?.display_name || '')
     setAvatarKey(user?.user_metadata?.avatar_key || profile?.avatar_key || 'luffy')
-  }, [profile, user])
+  }, [user?.id])
 
   const saveProfile = async (event) => {
     event.preventDefault()
@@ -44,13 +47,23 @@ export default function AccountSettings({ user, profile, onProfileUpdated, onFor
         },
       })
       if (result.error) throw new Error(result.error.message)
+      const savedUser = result.data?.user
+      const savedAvatarKey = savedUser?.user_metadata?.avatar_key
+      if (!savedUser || savedAvatarKey !== avatarKey) {
+        throw new Error('Supabase did not confirm the wanted poster selection. Your account settings have not been reported as saved; please try again.')
+      }
+      // Keep both the live Auth user and profile cache aligned with the exact
+      // selection confirmed by Supabase, so stale profile data cannot restore
+      // the previous poster in any part of the site.
+      onUserUpdated?.(savedUser)
       onProfileUpdated?.({
         ...(profile || {}),
         id: user.id,
         display_name: name,
-        avatar_key: avatarKey,
+        avatar_key: savedAvatarKey,
       })
-      setNotice('Your account name and wanted poster have been saved.')
+      setAvatarKey(savedAvatarKey)
+      setNotice('Your account name and selected wanted poster have been saved.')
     } catch (failure) {
       setError(failure.message || 'Your account settings could not be saved.')
     } finally {
