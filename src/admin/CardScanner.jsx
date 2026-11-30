@@ -73,11 +73,15 @@ export default function CardScanner({
   }
 
   useEffect(() => {
+    // Never assume a fixed number position: uploaded photos can have different
+    // dimensions, margins and framing. A number-only crop is always selected
+    // by the user on the current photograph, or OCR scans the full photo.
     setManualCropPercent({ x: 0, y: 0, width: 100, height: 100 })
+    setManualCropEnabled(false)
     setManualCropConfirmed(false)
     setManualCropConfirmedForFile(null)
     setManualCropSelectionMade(false)
-  }, [frontPhoto?.file])
+  }, [frontPhoto?.file, scanMode])
 
   const updateField = (key, value) => {
     setFields((current) => ({
@@ -232,8 +236,6 @@ export default function CardScanner({
       const detectedNumbers = [...new Set([
         ...candidates.map((candidate) => candidate.number),
         parsed.card_number?.value,
-        sharedRememberedImage?.cardNumber,
-        rememberedImage?.cardNumber,
       ].filter(Boolean))].slice(0, 6)
       if (detectedNumbers.length) {
         setStatus('Checking the strongest OCR number readings against the English and Japanese catalogue…')
@@ -445,7 +447,7 @@ export default function CardScanner({
         </div>
         {manualCropEnabled && frontPhoto?.previewUrl && (
           <div className="scanner-manual-crop__preview-instructions">
-            Drag across the photo to select either the whole card (full-card mode) or just the printed card-number area (number-only mode).
+            Draw a box around the printed card number on this photograph. The crop is measured against this actual image, so different photo sizes and framing are supported. Only text in the selected number area is used for card-number recognition.
           </div>
         )}
         {manualCropEnabled && frontPhoto?.previewUrl && (
@@ -686,7 +688,7 @@ export default function CardScanner({
             })}
           </div>
           <div className="scan-review__footer">
-            <p><AlertCircle size={14} /> The bottom-right number crop drives catalogue lookup; full-card OCR reads supporting details. Compare the catalogue image and verify rarity, number, language and every effect before adding stock.</p>
+            <p><AlertCircle size={14} /> The highlighted number crop (when enabled) is used to identify the printed card number against the catalogue. The scanner does not assume a fixed photo position. Compare the catalogue image and verify rarity, number, language and every effect before adding stock.</p>
             <button className="button button--gold" type="button" onClick={onContinue}>Continue to product form <ArrowRight size={15} /></button>
           </div>
         </div>
