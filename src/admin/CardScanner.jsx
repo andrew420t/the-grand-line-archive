@@ -56,7 +56,7 @@ export default function CardScanner({
   const numberViewfinderImageRef = useRef(null)
   const numberViewfinderFrameRef = useRef(null)
   const numberViewfinderDragRef = useRef(null)
-  const [numberViewfinderZoom, setNumberViewfinderZoom] = useState(2.8)
+  const [numberViewfinderZoom, setNumberViewfinderZoom] = useState(5)
   const [numberViewfinderPan, setNumberViewfinderPan] = useState({ x: 0, y: 0 })
 
   const frontPhoto = photos.find((photo) => photo.role === 'front') || photos[0]
@@ -85,7 +85,7 @@ export default function CardScanner({
     setManualCropConfirmed(false)
     setManualCropConfirmedForFile(null)
     setManualCropSelectionMade(false)
-    setNumberViewfinderZoom(2.8)
+    setNumberViewfinderZoom(5)
     setNumberViewfinderPan({ x: 0, y: 0 })
   }, [frontPhoto?.file, scanMode])
 
@@ -215,7 +215,7 @@ export default function CardScanner({
         // number sits beside foil artwork or rarity marks. Try several Tesseract
         // segmentation modes against the exact same isolated crop, retaining
         // every raw reading so the strict OP/EB parser can compare them.
-        const pageSegmentationModes = scanMode === 'number-only' ? [7, 8, 13, 6] : [6]
+        const pageSegmentationModes = scanMode === 'number-only' ? [7, 8, 13, 6, 11, 12] : [6]
         for (const pageSegmentationMode of pageSegmentationModes) {
           const ocrOptions = scanMode === 'number-only'
             ? {
@@ -475,7 +475,7 @@ export default function CardScanner({
             <div>
               <p className="eyebrow">NUMBER-ONLY VIEWFINDER</p>
               <h3 id="scanner-number-viewfinder-title">Line up the card number</h3>
-              <p>Drag the photograph behind the fixed rectangle and adjust the zoom until only the OP/EB card number is inside the guide. The scanner reads that rectangle only; the SP rarity mark and symbols outside it are ignored.</p>
+              <p>Drag the photograph behind the fixed rectangle and adjust the zoom until the complete OP/EB card number, including the hyphen and all three final digits, sits inside the guide with a little clear space on both sides. The scanner reads that rectangle only; the SP rarity mark and symbols outside it are ignored.</p>
             </div>
           </div>
           {frontPhoto?.previewUrl ? (
@@ -544,17 +544,17 @@ export default function CardScanner({
                 <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2 }}>
                   <div style={{ position: 'absolute', inset: '0 0 59% 0', background: 'rgba(0,0,0,0.48)' }} />
                   <div style={{ position: 'absolute', inset: '59% 0 0 0', background: 'rgba(0,0,0,0.48)' }} />
-                  <div style={{ position: 'absolute', left: 0, top: '41%', width: '37%', height: '18%', background: 'rgba(0,0,0,0.48)' }} />
-                  <div style={{ position: 'absolute', right: 0, top: '41%', width: '37%', height: '18%', background: 'rgba(0,0,0,0.48)' }} />
+                  <div style={{ position: 'absolute', left: 0, top: '41%', width: '32%', height: '18%', background: 'rgba(0,0,0,0.48)' }} />
+                  <div style={{ position: 'absolute', right: 0, top: '41%', width: '32%', height: '18%', background: 'rgba(0,0,0,0.48)' }} />
                 </div>
                 <div
                   ref={numberViewfinderFrameRef}
                   style={{
                     position: 'absolute',
                     zIndex: 3,
-                    left: '37%',
+                    left: '32%',
                     top: '41%',
-                    width: '26%',
+                    width: '36%',
                     height: '18%',
                     boxSizing: 'border-box',
                     border: '3px solid #d9b66f',
@@ -584,7 +584,7 @@ export default function CardScanner({
                 <input
                   type="range"
                   min="1"
-                  max="12"
+                  max="18"
                   step="0.1"
                   value={numberViewfinderZoom}
                   disabled={scanning}
@@ -593,7 +593,7 @@ export default function CardScanner({
                 />
               </label>
               <p className="scanner-manual-crop__note">Tip: drag the photo up or down to bring the small printed number into the gold rectangle, then zoom until the full number is clear. The gold rectangle is the only area sent to number OCR.</p>
-              <button className="button button--quiet" type="button" disabled={scanning} onClick={() => { setNumberViewfinderZoom(2.8); setNumberViewfinderPan({ x: 0, y: 0 }) }}>Reset viewfinder</button>
+              <button className="button button--quiet" type="button" disabled={scanning} onClick={() => { setNumberViewfinderZoom(5); setNumberViewfinderPan({ x: 0, y: 0 }) }}>Reset viewfinder</button>
             </>
           ) : (
             <p className="scanner-manual-crop__required-note">Add a front photograph to use the number viewfinder.</p>
