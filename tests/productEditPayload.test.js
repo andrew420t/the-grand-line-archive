@@ -118,6 +118,8 @@ test('inventory filter separates regular cards from bulk and supports all invent
     { id: 'regular-1', name: 'Luffy', rarity: 'Leader', raw: { card_number: 'OP01-001', is_bulk: false } },
     { id: 'bulk-1', name: 'Bulk Luffy', rarity: 'Common', raw: { card_number: 'OP01-002', is_bulk: true } },
     { id: 'legacy-1', name: 'Zoro', rarity: 'Rare', raw: { card_number: 'OP01-003' } },
+    { id: 'published-1', name: 'Nami', rarity: 'Super Rare', raw: { card_number: 'OP01-004', status: 'active' } },
+    { id: 'private-1', name: 'Sanji', rarity: 'Rare', raw: { card_number: 'OP01-005', status: 'inactive' } },
   ]
 
   assert.deepEqual(filterInventoryProducts(products).map((product) => product.id), ['regular-1', 'legacy-1'])
@@ -125,6 +127,10 @@ test('inventory filter separates regular cards from bulk and supports all invent
   assert.deepEqual(filterInventoryProducts(products, '', 'all').map((product) => product.id), ['regular-1', 'bulk-1', 'legacy-1'])
   assert.deepEqual(filterInventoryProducts(products, 'op01-002', 'all').map((product) => product.id), ['bulk-1'])
   assert.deepEqual(filterInventoryProducts(products, 'zoro', 'regular').map((product) => product.id), ['legacy-1'])
+  assert.deepEqual(filterInventoryProducts(products, '', 'all', 'published').map((product) => product.id), ['published-1'])
+  assert.deepEqual(filterInventoryProducts(products, '', 'all', 'private').map((product) => product.id), ['regular-1', 'bulk-1', 'legacy-1', 'private-1'])
+  assert.deepEqual(filterInventoryProducts(products, 'sanji', 'all', 'private').map((product) => product.id), ['private-1'])
+  assert.deepEqual(filterInventoryProducts(products, '', 'regular', 'published').map((product) => product.id), ['published-1'])
 })
 
 test('bulk category persistence requests the selected value and verifies the returned database state', async () => {
