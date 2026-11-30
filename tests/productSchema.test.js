@@ -177,30 +177,67 @@ test('normalizes set-code punctuation and resolves the matching set ID', async (
 })
 
 
-test('editing card number, set, language or variant clears stale catalogue identity', async () => {
+test('editing card number, set, language or variant clears stale printing IDs but preserves the selected catalogue SAMPLE image', async () => {
   const { buildQuickAddFieldUpdate } = await import('../src/admin/productSchema.js')
   const current = {
-    card_number: 'OP17-062', set_code: 'OP17', set_id: 'op17-id',
+    name: 'Brahham', card_number: 'OP15-110', set_code: 'OP15', set_id: 'op15-id',
+    rarity: 'C', color: 'Yellow', power: '4000', cost: '3',
     language: 'English', variant_label: 'Normal',
     catalogue_match_id: 'old-match', catalogue_printing_key: 'old-printing',
-    catalogue_reference_image_url: 'https://example.test/old.png',
-    catalogue_reference_image_source: 'Bandai',
-    reference_image_url: 'https://example.test/old.png',
+    catalogue_reference_image_url: 'https://example.test/sample.png',
+    catalogue_reference_image_source: 'Bandai SAMPLE reference',
+    reference_image_url: 'https://example.test/sample.png',
     reference_printing_key: 'old-printing', reference_match_id: 'old-match',
-    reference_image_source: 'Bandai',
+    reference_image_source: 'Bandai SAMPLE reference',
   }
+  const imageFields = [
+    'catalogue_reference_image_url',
+    'catalogue_reference_image_source',
+    'reference_image_url',
+    'reference_image_source',
+  ]
+  const printingIdentityFields = [
+    'catalogue_match_id',
+    'catalogue_printing_key',
+    'reference_printing_key',
+    'reference_match_id',
+  ]
+
   for (const [field, value] of [
-    ['card_number', 'OP17-063'], ['set_code', 'EB04'],
+    ['card_number', 'OP15-111'], ['set_code', 'EB04'],
     ['language', 'Japanese'], ['variant_label', 'Parallel'],
   ]) {
     const updated = buildQuickAddFieldUpdate(current, field, value, [
-      { id: 'op17-id', code: 'OP17' }, { id: 'eb04-id', code: 'EB-04' },
+      { id: 'op15-id', code: 'OP15' }, { id: 'eb04-id', code: 'EB-04' },
     ])
     assert.equal(updated[field], value)
-    for (const key of ['catalogue_match_id', 'catalogue_printing_key', 'catalogue_reference_image_url', 'catalogue_reference_image_source', 'reference_image_url', 'reference_printing_key', 'reference_match_id', 'reference_image_source']) {
-      assert.equal(updated[key], '')
+    for (const key of printingIdentityFields) assert.equal(updated[key], '')
+    for (const key of imageFields) assert.equal(updated[key], current[key])
+    for (const key of ['name', 'rarity', 'color', 'power', 'cost']) {
+      if (key !== field) assert.equal(updated[key], current[key])
     }
     if (field === 'set_code') assert.equal(updated.set_id, 'eb04-id')
+  }
+})
+
+test('editing ordinary card details preserves all catalogue printing and SAMPLE image metadata', async () => {
+  const { buildQuickAddFieldUpdate } = await import('../src/admin/productSchema.js')
+  const current = {
+    name: 'Brahham', card_number: 'OP15-110', set_code: 'OP15',
+    rarity: 'C', color: 'Yellow', power: '4000', cost: '3',
+    language: 'English', variant_label: 'Normal',
+    catalogue_match_id: 'match-1', catalogue_printing_key: 'printing-1',
+    catalogue_reference_image_url: 'https://example.test/sample.png',
+    catalogue_reference_image_source: 'Bandai SAMPLE reference',
+    reference_image_url: 'https://example.test/sample.png',
+    reference_printing_key: 'printing-1', reference_match_id: 'match-1',
+    reference_image_source: 'Bandai SAMPLE reference',
+  }
+  const updated = buildQuickAddFieldUpdate(current, 'power', '5000')
+
+  assert.equal(updated.power, '5000')
+  for (const key of Object.keys(current).filter((key) => key !== 'power')) {
+    assert.equal(updated[key], current[key], key + ' should remain unchanged')
   }
 })
 
