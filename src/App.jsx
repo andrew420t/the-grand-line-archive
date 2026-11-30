@@ -1124,7 +1124,6 @@ function Storefront() {
               onReload={() => loadOrders(false)}
               onProfileUpdated={setProfile}
               onUserUpdated={setUser}
-              onUserUpdated={setUser}
               onArchiveOrder={(orderId) => archiveOrder(orderId, 'customer')}
               onForgotPassword={() => navigate('/account/forgot-password')}
             />
