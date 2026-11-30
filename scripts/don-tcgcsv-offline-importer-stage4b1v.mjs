@@ -53,7 +53,7 @@ export function buildDonTcgcsvPlan(data, {
   const donRows = data.donSets;
   const donByCard = uniqueIndex(donRows, 'key', 'DON designs', errors);
   const cardByKey = uniqueIndex(data.cards, 'key', 'Cards', errors);
-  uniqueIndex(data.observations, 'key', 'TCGCSV observations', errors);
+  const observationByKey = uniqueIndex(data.observations, 'key', 'TCGCSV observations', errors);
   const printingByKey = uniqueIndex(data.printings, 'key', 'TCGCSV printings', errors);
   uniqueIndex(data.locators, 'key', 'TCGCSV locators', errors);
 
@@ -71,7 +71,7 @@ export function buildDonTcgcsvPlan(data, {
       errors.push(`DON design ${design.key}: card category/design mismatch`);
     }
 
-    const observationMatches = data.observations.filter(row => row.card_key === design.key);
+    const observationMatches = [...observationByKey.values()].filter(row => row.card_key === design.key);
     if (observationMatches.length !== 1) {
       errors.push(`DON design ${design.key}: expected one TCGCSV observation, found ${observationMatches.length}`);
     }
@@ -118,7 +118,8 @@ export function buildDonTcgcsvPlan(data, {
     }
     if (printing.card_key !== [...donByCard.values()].find(row => (row.printing_keys || []).includes(printingKey))?.key) {
       errors.push(`DON printing ${printingKey}: card identity does not match its DON design association`);
-    }\n    if (printing.site !== 'tcgcsv' || printing.rarity !== 'DON') {
+    }
+    if (printing.site !== 'tcgcsv' || printing.rarity !== 'DON') {
       errors.push(`DON printing ${printingKey}: unexpected site or rarity`);
     }
     if (!donByCard.has(printing.card_key)) errors.push(`DON printing ${printingKey}: card is not in DON design source`);
@@ -167,6 +168,13 @@ export function buildDonTcgcsvPlan(data, {
     printingVariants: Object.fromEntries([...new Set(printingPlans.map(row => row.variant))].sort()
       .map(variant => [variant, printingPlans.filter(row => row.variant === variant).length]))
   };
+
+  const expectedVariants = { normal: 85, foil: 150, gold: 73 };
+  for (const [variant, expected] of Object.entries(expectedVariants)) {
+    if ((counts.printingVariants[variant] || 0) !== expected) {
+      errors.push(`Pinned acceptance count printingVariants.${variant}: expected ${expected}, got ${counts.printingVariants[variant] || 0}`);
+    }
+  }
 
   for (const [key, expected] of Object.entries({
     donDesigns: EXPECTED.designs,
