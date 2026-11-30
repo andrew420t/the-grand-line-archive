@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildCatalogueScannerFields, buildNewProductPayload, buildReferenceLibraryScanFields, classifyPrintingDuplicate, mergeCatalogueScannerFields } from '../src/admin/productSchema.js'
+import { buildCatalogueScannerFields, buildNewProductPayload, buildReferenceLibraryScanFields, classifyPrintingDuplicate, mergeCatalogueScannerFields, PRODUCT_STATUS, PRODUCT_STATUS_OPTIONS } from '../src/admin/productSchema.js'
 
 const form = {
   name: 'Monkey D. Luffy',
@@ -36,11 +36,19 @@ test('builds inserts from confirmed products columns and links the existing set 
   assert.equal(payload.stock_quantity, 2)
   assert.equal(payload.set_id, 'set-uuid')
   assert.equal(payload.featured, true)
-  assert.equal(payload.status, 'draft')
+  assert.equal(payload.status, PRODUCT_STATUS.PRIVATE)
   assert.equal('price_gbp' in payload, false)
   assert.equal('set_code' in payload, false)
   assert.equal('color' in payload, false)
   assert.equal('catalogue_match_id' in payload, false)
+})
+
+test('new products use only statuses accepted by the products table', () => {
+  assert.equal(PRODUCT_STATUS.PUBLIC, 'active')
+  assert.equal(PRODUCT_STATUS.PRIVATE, 'inactive')
+  assert.equal(PRODUCT_STATUS.SOLD_OUT, 'sold_out')
+  assert.deepEqual(PRODUCT_STATUS_OPTIONS, ['active', 'inactive', 'sold_out'])
+  assert.equal(buildNewProductPayload(form, 'set-uuid', false).status, 'inactive')
 })
 
 test('includes OCR card metadata only when its reviewed columns exist', () => {
