@@ -53,9 +53,9 @@ export function buildDonTcgcsvPlan(data, {
   const donRows = data.donSets;
   const donByCard = uniqueIndex(donRows, 'key', 'DON designs', errors);
   const cardByKey = uniqueIndex(data.cards, 'key', 'Cards', errors);
-  const observationByKey = uniqueIndex(data.observations, 'key', 'TCGCSV observations', errors);
+  uniqueIndex(data.observations, 'key', 'TCGCSV observations', errors);
   const printingByKey = uniqueIndex(data.printings, 'key', 'TCGCSV printings', errors);
-  const locatorByKey = uniqueIndex(data.locators, 'key', 'TCGCSV locators', errors);
+  uniqueIndex(data.locators, 'key', 'TCGCSV locators', errors);
 
   const referencedPrintingKeys = new Set();
   const designPlans = [];
@@ -115,7 +115,7 @@ export function buildDonTcgcsvPlan(data, {
       errors.push(`DON printing ${printingKey}: TCGCSV printing missing`);
       continue;
     }
-    if (printing.site !== 'tcgcsv' || printing.rarity !== 'DON') {
+    if (printing.card_key !== [...donByCard.values()].find(row => (row.printing_keys || []).includes(printingKey))?.key) {\n      errors.push(`DON printing ${printingKey}: card identity does not match its DON design association`);\n    }\n    if (printing.site !== 'tcgcsv' || printing.rarity !== 'DON') {
       errors.push(`DON printing ${printingKey}: unexpected site or rarity`);
     }
     if (!donByCard.has(printing.card_key)) errors.push(`DON printing ${printingKey}: card is not in DON design source`);
@@ -131,12 +131,9 @@ export function buildDonTcgcsvPlan(data, {
     });
   }
 
-  const printingKeyByLocator = new Map();
   for (const locator of data.locators) {
     if (locator.site !== 'tcgcsv') errors.push(`Locator ${locator.key}: unexpected site`);
     if (!referencedPrintingKeys.has(locator.printing_key)) continue;
-    if (printingKeyByLocator.has(locator.key)) errors.push(`Duplicate locator key ${locator.key}`);
-    printingKeyByLocator.set(locator.key, locator.printing_key);
     parseTime(locator.first_seen_at, `Locator ${locator.key}`, errors);
     const printing = printingByKey.get(locator.printing_key);
     if (!printing) errors.push(`Locator ${locator.key}: printing missing`);
