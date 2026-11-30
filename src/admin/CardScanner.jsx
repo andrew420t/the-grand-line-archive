@@ -7,7 +7,7 @@ import { mergeCatalogueScannerFields } from './productSchema'
 import CatalogueReferenceImage from './CatalogueReferenceImage'
 import { findRememberedCardImage, findSharedRememberedCardImage, rememberVerifiedCardImage } from './cardRecognitionMemory'
 import { prepareCardNumberRegions, prepareManualCardCropFile } from './cardNumberRegion'
-import { extractCardNumberCandidates } from './cardNumberCandidates'
+import { extractCardNumberCandidates, extractOpEbCardNumberCandidates } from './cardNumberCandidates'
 
 const confidenceLabel = (field) => {
   if (!field.value) return 'Not detected'
@@ -182,7 +182,7 @@ export default function CardScanner({
         },
       })
       setStatus(scanMode === 'number-only'
-        ? 'Number-only mode: reading the number crop without full-card text OCR…'
+        ? 'Number-only mode: reading only the OP/EB card-number format…'
         : 'Finding the card number: checking bottom edges in upright, sideways and rotated orientations…')
       // Pass null when the crop tool is off. This is the explicit full-photo
       // path; a non-null crop remains subject to the user's confirmation.
@@ -193,7 +193,11 @@ export default function CardScanner({
         ? [{ label: 'Manual number-area crop', file: await prepareManualCardCropFile(frontPhoto.file, manualCrop, manualCropConfirmed, scanMode) }]
         : await prepareCardNumberRegions(frontPhoto.file, manualCrop, manualCropConfirmed)
       const numberResults = await Promise.all(numberRegions.map(async (region) => {
-        const { data: regionData } = await worker.recognize(region.file, { tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-' }, { blocks: true })
+        const numberOnlyOcr = scanMode === 'number-only'
+        const ocrOptions = numberOnlyOcr
+          ? { tessedit_char_whitelist: 'OPEB0123456789-', tessedit_pageseg_mode: '7' }
+          : { tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-' }
+        const { data: regionData } = await worker.recognize(region.file, ocrOptions, { blocks: true })
         const lineConfidence = (regionData.lines || [])
           .map((line) => Number(line.confidence))
           .filter(Number.isFinite)
@@ -206,7 +210,9 @@ export default function CardScanner({
         }
       }))
       setNumberReadings(numberResults)
-      const candidates = extractCardNumberCandidates(numberResults)
+      const candidates = scanMode === 'number-only'
+        ? extractOpEbCardNumberCandidates(numberResults)
+        : extractCardNumberCandidates(numberResults)
       setNumberCandidates(candidates)
       const data = scanMode === 'number-only'
         ? { text: '', lines: [], blocks: [] }
@@ -219,6 +225,7 @@ export default function CardScanner({
       )
       const numberCandidateText = candidates[0]?.number || ''
       const combinedText = [numberCandidateText, ...numberResults.map((item) => item.text), data.text || ''].filter(Boolean).join('\n')
+      const fieldParseText = scanMode === 'number-only' ? numberCandidateText : combinedText
       const combinedLines = [
         ...(candidates[0] ? [{ text: candidates[0].number, confidence: candidates[0].confidence }] : []),
         ...numberResults.flatMap((item) => item.text.split(/\r?\n/).filter(Boolean).map((text) => ({ text, confidence: item.confidence }))),
@@ -226,7 +233,7 @@ export default function CardScanner({
         ...lines,
       ]
       setRawText(combinedText)
-      const parsed = parseCardDetails(combinedText, combinedLines, recognitionLanguage)
+      const parsed = parseCardDetails(fieldParseText, combinedLines, recognitionLanguage)
       setFields(parsed)
       setAutoMatches([])
       setRankedAutoMatches([])
@@ -447,7 +454,7 @@ export default function CardScanner({
         </div>
         {manualCropEnabled && frontPhoto?.previewUrl && (
           <div className="scanner-manual-crop__preview-instructions">
-            Draw a box around the printed card number on this photograph. The crop is measured against this actual image, so different photo sizes and framing are supported. Only text in the selected number area is used for card-number recognition.
+            Draw a box around the printed card number. Number-only OCR accepts only OP or EB, two set digits, a dash, and three card digits. Nearby SP/rarity marks and other text are excluded.
           </div>
         )}
         {manualCropEnabled && frontPhoto?.previewUrl && (
