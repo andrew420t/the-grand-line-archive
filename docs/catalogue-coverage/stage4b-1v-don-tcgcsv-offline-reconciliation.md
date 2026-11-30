@@ -65,3 +65,28 @@ Tests are included in `tests/donTcgcsvOfflineImporter.test.js` and run through t
 This change does not define or migrate new database tables. It does not import DON records, change the existing ten catalogue tables, change legacy inventory, link products, or decide the final UI display model. A separate schema proposal and explicit Testing-only migration/import approval remain required.
 
 No Supabase project was connected. No database reads or writes, migrations, Production access, deployment, merges, or changes to PR #37 / PR #38 were performed.
+
+
+## CI verification — 30 November 2026
+
+The pinned-source workflow completed successfully on the feature branch.
+
+- Workflow: [Stage 4B-1V DON TCGCSV offline validation](https://github.com/andrew420t/the-grand-line-archive/actions/runs/46337243316)
+- Run ID: `46337243316`
+- Commit: `d9dfb5808ae15bfa622e8c5ca1b97be61a0c5349`
+- Result: `success`
+- Pinned source commit and tree identity: passed.
+- Importer syntax check: passed.
+- Focused DON tests: 8 passed, 0 failed.
+- Full repository test suite: 405 passed, 0 failed.
+- Lint: passed with 17 existing warnings, 0 errors.
+- Application build: passed (Vite emitted its chunk-size advisory).
+- Real pinned-source offline dry-run: `DON_TCGCSV_RECONCILED_DRY_RUN`, no validation errors.
+
+The retained dry-run artifact reports 165 DON designs, 165 observations, 308 distinct referenced printing keys, 308 matched TCGCSV printings, 308 matched locators, and 308 source set assignments. Variant counts are normal 85, foil 150 and gold 73.
+
+Artifact: [Download dry-run evidence](https://github.com/andrew420t/the-grand-line-archive/actions/runs/46337243316/artifacts/15340672045)
+
+Artifact SHA-256: `ca798030ecb14183a62a9eaa8d9f208e170aababe5c41e12545d8f29052d7095`
+
+The artifact explicitly records zero database connections, zero database writes, no SQL generation and no Production access. This is source reconciliation evidence only; it is not a database import or schema approval. PR #39 remains a draft and unmerged.
