@@ -1,8 +1,11 @@
 
-export function filterInventoryProducts(products = [], query = '', bulkFilter = 'regular') {
+export function filterInventoryProducts(products = [], query = '', bulkFilter = 'regular', publicationFilter = 'all') {
   const normalizedQuery = String(query || '').trim().toLocaleLowerCase()
   return (products || []).filter((product) => {
     const isBulk = product?.raw?.is_bulk === true
+    const isPublished = String(product?.raw?.status || '').trim().toLowerCase() === 'active'
+    if (publicationFilter === 'published' && !isPublished) return false
+    if (publicationFilter === 'private' && isPublished) return false
     if (bulkFilter === 'regular' && isBulk) return false
     if (bulkFilter === 'bulk' && !isBulk) return false
     if (!normalizedQuery) return true
