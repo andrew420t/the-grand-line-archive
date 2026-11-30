@@ -209,23 +209,34 @@ export default function CardScanner({
       const numberRegions = scanMode === 'number-only'
         ? [{ label: 'Number viewfinder', file: await prepareManualCardCropFile(frontPhoto.file, numberOnlyCrop, true, 'number-only') }]
         : await prepareCardNumberRegions(frontPhoto.file, manualCrop, manualCropConfirmed)
-      const numberResults = await Promise.all(numberRegions.map(async (region) => {
-        const numberOnlyOcr = scanMode === 'number-only'
-        const ocrOptions = numberOnlyOcr
-          ? { tessedit_char_whitelist: 'OPEB0123456789-', tessedit_pageseg_mode: '7' }
-          : { tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-' }
-        const { data: regionData } = await worker.recognize(region.file, ocrOptions, { blocks: true })
-        const lineConfidence = (regionData.lines || [])
-          .map((line) => Number(line.confidence))
-          .filter(Number.isFinite)
-        return {
-          label: region.label,
-          text: regionData.text || '',
-          confidence: Number.isFinite(Number(regionData.confidence))
-            ? Number(regionData.confidence)
-            : lineConfidence.length ? Math.max(...lineConfidence) : 0,
+      const numberResults = []
+      for (const region of numberRegions) {
+        // A single-line crop is not always segmented correctly when the printed
+        // number sits beside foil artwork or rarity marks. Try several Tesseract
+        // segmentation modes against the exact same isolated crop, retaining
+        // every raw reading so the strict OP/EB parser can compare them.
+        const pageSegmentationModes = scanMode === 'number-only' ? [7, 8, 13, 6] : [6]
+        for (const pageSegmentationMode of pageSegmentationModes) {
+          const ocrOptions = scanMode === 'number-only'
+            ? {
+                tessedit_char_whitelist: 'OPEB0123456789-',
+                tessedit_pageseg_mode: String(pageSegmentationMode),
+                preserve_interword_spaces: '1',
+              }
+            : { tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-' }
+          const { data: regionData } = await worker.recognize(region.file, ocrOptions, { blocks: true })
+          const lineConfidence = (regionData.lines || [])
+            .map((line) => Number(line.confidence))
+            .filter(Number.isFinite)
+          numberResults.push({
+            label: scanMode === 'number-only' ? `${region.label} · PSM ${pageSegmentationMode}` : region.label,
+            text: regionData.text || '',
+            confidence: Number.isFinite(Number(regionData.confidence))
+              ? Number(regionData.confidence)
+              : lineConfidence.length ? Math.max(...lineConfidence) : 0,
+          })
         }
-      }))
+      }
       setNumberReadings(numberResults)
       const candidates = scanMode === 'number-only'
         ? extractOpEbCardNumberCandidates(numberResults)
@@ -533,17 +544,17 @@ export default function CardScanner({
                 <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2 }}>
                   <div style={{ position: 'absolute', inset: '0 0 59% 0', background: 'rgba(0,0,0,0.48)' }} />
                   <div style={{ position: 'absolute', inset: '59% 0 0 0', background: 'rgba(0,0,0,0.48)' }} />
-                  <div style={{ position: 'absolute', left: 0, top: '41%', width: '29%', height: '18%', background: 'rgba(0,0,0,0.48)' }} />
-                  <div style={{ position: 'absolute', right: 0, top: '41%', width: '29%', height: '18%', background: 'rgba(0,0,0,0.48)' }} />
+                  <div style={{ position: 'absolute', left: 0, top: '41%', width: '37%', height: '18%', background: 'rgba(0,0,0,0.48)' }} />
+                  <div style={{ position: 'absolute', right: 0, top: '41%', width: '37%', height: '18%', background: 'rgba(0,0,0,0.48)' }} />
                 </div>
                 <div
                   ref={numberViewfinderFrameRef}
                   style={{
                     position: 'absolute',
                     zIndex: 3,
-                    left: '29%',
+                    left: '37%',
                     top: '41%',
-                    width: '42%',
+                    width: '26%',
                     height: '18%',
                     boxSizing: 'border-box',
                     border: '3px solid #d9b66f',
@@ -573,7 +584,7 @@ export default function CardScanner({
                 <input
                   type="range"
                   min="1"
-                  max="6"
+                  max="12"
                   step="0.1"
                   value={numberViewfinderZoom}
                   disabled={scanning}
