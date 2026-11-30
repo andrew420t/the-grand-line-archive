@@ -38,6 +38,7 @@ import QuickAddPanel from './QuickAddPanel'
 import StockPhotographyPanel from './StockPhotographyPanel'
 import ImageLibraryPanel from './ImageLibraryPanel'
 import BulkImportPanel from './BulkImportPanel'
+import BulkCardLookupPanel from './BulkCardLookupPanel'
 import OrderConversation from '../OrderConversation'
 import SupportMessages from '../SupportMessages'
 import { findCatalogueMatches, catalogueMatchToForm } from './cardCatalogue'
@@ -59,6 +60,7 @@ const adminSections = [
   { id: 'products', label: 'Products', icon: Package },
   { id: 'add-stock', label: 'Add New Stock', icon: PackagePlus },
   { id: 'bulk-import', label: 'Bulk Import', icon: FileSpreadsheet },
+  { id: 'bulk-lookup', label: 'Bulk Card Lookup', icon: Search },
   { id: 'scan-card', label: 'Scan Card', icon: ScanLine },
   { id: 'photography', label: 'Stock Photography', icon: Camera },
   { id: 'image-library', label: 'Image Library', icon: ImagePlus },
@@ -259,6 +261,10 @@ export default function AdminDashboard({
 
       <div className="admin-hidden-panel" hidden={activeSection !== 'bulk-import'}>
         <BulkImportPanel products={products} categories={categories} sets={sets} user={user} onSaved={onRefreshProducts} />
+      </div>
+
+      <div className="admin-hidden-panel" hidden={activeSection !== 'bulk-lookup'}>
+        <BulkCardLookupPanel products={products} categories={categories} sets={sets} user={user} onSaved={onRefreshProducts} />
       </div>
 
       <div className="admin-hidden-panel" hidden={activeSection !== 'scan-card'}>
