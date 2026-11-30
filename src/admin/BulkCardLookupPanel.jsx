@@ -332,7 +332,16 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
     setRows((current) => updateRow(current, rowId, (row) => applyCatalogueMatch(row, match, sets)))
   }
 
-  const useCatalogueValue = (rowId, field, value) => updateDetail(rowId, field, value)
+  const useCatalogueValue = (rowId, field, value) => {
+    // This value came from the currently selected printing, not a manual
+    // override. Let it refresh if the admin later chooses another printing.
+    setRows((current) => updateRow(current, rowId, (row) => ({
+      ...row,
+      details: { ...row.details, [field]: value },
+      approved: false,
+      manualVerified: false,
+    })))
+  }
 
   const approveRow = (rowId, manual = false) => {
     const selected = rows.find((row) => row.id === rowId)
