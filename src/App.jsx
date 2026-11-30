@@ -905,7 +905,7 @@ function Storefront() {
             aria-label={user ? 'View orders' : 'Sign in'}
             onClick={openAccount}
           >
-            {user ? <WantedPosterAvatar avatarKey={profile?.avatar_key || 'luffy'} size="small" /> : <CircleUserRound size={19} />}
+            {user ? <WantedPosterAvatar avatarKey={profile?.avatar_key || user?.user_metadata?.avatar_key || 'luffy'} size="small" /> : <CircleUserRound size={19} />}
             <span>{user ? 'Account' : 'Sign in'}</span>
           </button>
           <button

@@ -7,7 +7,7 @@ import WantedPosterPicker from './WantedPosterPicker'
 
 export default function AccountSettings({ user, profile, onProfileUpdated, onForgotPassword }) {
   const [displayName, setDisplayName] = useState(profile?.display_name || user?.user_metadata?.full_name || '')
-  const [avatarKey, setAvatarKey] = useState(profile?.avatar_key || 'luffy')
+  const [avatarKey, setAvatarKey] = useState(profile?.avatar_key || user?.user_metadata?.avatar_key || 'luffy')
   const [newEmail, setNewEmail] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -17,7 +17,7 @@ export default function AccountSettings({ user, profile, onProfileUpdated, onFor
 
   useEffect(() => {
     setDisplayName(profile?.display_name || user?.user_metadata?.full_name || '')
-    setAvatarKey(profile?.avatar_key || 'luffy')
+    setAvatarKey(profile?.avatar_key || user?.user_metadata?.avatar_key || 'luffy')
   }, [profile, user])
 
   const saveProfile = async (event) => {
@@ -32,14 +32,24 @@ export default function AccountSettings({ user, profile, onProfileUpdated, onFor
     setError('')
     setNotice('')
     try {
-      const result = await supabase
-        .from('profiles')
-        .update({ display_name: name, avatar_key: avatarKey })
-        .eq('id', user.id)
-        .select('*')
-        .single()
+      // Store customer-editable presentation preferences in Supabase Auth user
+      // metadata. This avoids requiring broad UPDATE privileges on profiles;
+      // the account user can only update their own auth metadata.
+      const result = await supabase.auth.updateUser({
+        data: {
+          ...(user.user_metadata || {}),
+          full_name: name,
+          display_name: name,
+          avatar_key: avatarKey,
+        },
+      })
       if (result.error) throw new Error(result.error.message)
-      onProfileUpdated?.(result.data)
+      onProfileUpdated?.({
+        ...(profile || {}),
+        id: user.id,
+        display_name: name,
+        avatar_key: avatarKey,
+      })
       setNotice('Your account name and wanted poster have been saved.')
     } catch (failure) {
       setError(failure.message || 'Your account settings could not be saved.')
