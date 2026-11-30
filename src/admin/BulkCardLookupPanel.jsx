@@ -169,13 +169,13 @@ function duplicateKind(row, rows, products, sets) {
 function statusLabel(row, duplicate) {
   if (row.imported) return 'Imported'
   if (duplicate) return duplicate.type === 'inventory' ? 'Already in inventory' : 'Duplicate in this batch'
+  if (row.approved) return row.manualVerified ? 'Manually approved' : 'Approved'
   if (row.status === 'pending') return 'Waiting for lookup'
   if (row.status === 'looking') return 'Looking up…'
   if (row.status === 'invalid') return row.issue || 'Invalid number'
   if (row.status === 'not-found') return 'No catalogue result'
   if (row.status === 'error') return 'Lookup error'
   if (row.status === 'choice') return 'Choose a printing'
-  if (row.approved) return row.manualVerified ? 'Manually approved' : 'Approved'
   if (row.status === 'review') return 'Needs review'
   return 'Needs review'
 }
