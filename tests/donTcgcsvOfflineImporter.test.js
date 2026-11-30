@@ -81,13 +81,11 @@ test('rejects any source commit other than the pinned source', () => {
   assert.ok(plan.errors.includes('Unapproved source commit'));
 });
 
-test('preserves multiple set associations for a printing without choosing one', () => {
-  const data = fixture();
-  const row = data.donSets[0];
-  data.donSets.push({
-    ...row, set_slug: 'st-10', source: 'override', printing_keys: [row.printing_keys[0]]
-  });
-  const plan = buildDonTcgcsvPlan(data);
-  assert.equal(plan.status, 'BLOCKED_VALIDATION'); // duplicate card identity is intentionally rejected
-  assert.ok(plan.errors.some(error => error.includes('duplicate key')));
+test('retains each source set attribution and does not infer product links', () => {
+  const plan = buildDonTcgcsvPlan(fixture());
+  const assignments = plan.designPlans.flatMap(row => row.setAssignments);
+  assert.equal(assignments.length, 308);
+  assert.ok(assignments.every(row => row.setSlug === 'prb-01' || row.setSlug === 'prb-02'));
+  assert.ok(assignments.every(row => row.attributionSource === 'group'));
+  assert.equal(plan.safeguards.productRelationshipsInferred, false);
 });
