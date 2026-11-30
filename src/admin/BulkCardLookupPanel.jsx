@@ -672,7 +672,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
                     </label>
                     <label className="form-field"><span>Selling price · GBP</span><input type="number" min="0" step="0.01" value={row.price_gbp} disabled={row.imported} placeholder="0.00" onChange={(event) => setRows((current) => updateRow(current, row.id, (item) => ({ ...item, price_gbp: event.target.value, approved: false })))}/></label>
                     <label className="form-field"><span>Quantity</span><input type="number" min="0" step="1" value={row.stock_quantity} disabled={row.imported} onChange={(event) => setRows((current) => updateRow(current, row.id, (item) => ({ ...item, stock_quantity: event.target.value, approved: false })))}/></label>
-                    <label className="form-field"><span>Condition</span><select value={row.condition} disabled={row.imported} onChange={(event) => setRows((current) => updateRow(current, row.id, (item) => ({ ...item, condition: event.target.value })))}>
+                    <label className="form-field"><span>Condition</span><select value={row.condition} disabled={row.imported} onChange={(event) => setRows((current) => updateRow(current, row.id, (item) => ({ ...item, condition: event.target.value, approved: false })))}>
                       {['Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged'].map((condition) => <option key={condition} value={condition}>{condition}</option>)}
                     </select></label>
                   </div>
