@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { AlertCircle, Check, ChevronDown, CircleHelp, FileSpreadsheet, Layers, ListChecks, LoaderCircle, Search, Trash2, Upload } from 'lucide-react'
+import { AlertCircle, Check, ChevronDown, CircleHelp, FileSpreadsheet, ListChecks, LoaderCircle, Search, Trash2, Upload } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { findCatalogueMatches, catalogueMatchToForm } from './cardCatalogue'
 import CatalogueMatchCard from './CatalogueMatchCard'
@@ -212,7 +212,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
   const summary = useMemo(() => ({
     total: rows.length,
     pending: rows.filter((row) => ['pending', 'looking'].includes(row.status)).length,
-    review: rows.filter((row) => row.status === 'review' && !row.approved).length,
+    review: rows.filter((row) => ['review', 'choice'].includes(row.status) && !row.approved).length,
     approved: rows.filter((row) => row.approved && !row.imported).length,
     notFound: rows.filter((row) => row.status === 'not-found').length,
     invalid: rows.filter((row) => row.status === 'invalid' || row.status === 'error').length,
@@ -288,7 +288,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
   }
 
   const lookupAll = async () => {
-    const pending = rows.filter((row) => row.card_number && !row.issue && !row.imported)
+    const pending = rows.filter((row) => row.card_number && !row.issue && !row.imported && ['pending', 'not-found', 'error'].includes(row.status))
     if (!pending.length) {
       setError('There are no valid card numbers waiting for lookup.')
       return
@@ -511,7 +511,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
             <p className="admin-muted">The lookup can return more than one language, release set or variant for the same card number. Ambiguous rows wait for you to choose.</p>
           </div>
           <div className="bulk-card-lookup-toolbar__actions">
-            <button className="button button--gold" type="button" disabled={lookupBusy || !rows.some((row) => row.status !== 'invalid' && !row.imported && ['pending', 'not-found', 'error', 'choice'].includes(row.status))} onClick={lookupAll}>
+            <button className="button button--gold" type="button" disabled={lookupBusy || !rows.some((row) => row.status !== 'invalid' && !row.imported && ['pending', 'not-found', 'error'].includes(row.status))} onClick={lookupAll}>
               {lookupBusy ? <LoaderCircle size={15} className="is-spinning"/> : <Search size={15}/>}
               {lookupBusy ? `Looking up ${lookupProgress.complete}/${lookupProgress.total}…` : 'Look up all cards'}
             </button>
@@ -643,7 +643,8 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
                         const chosen = sets.find((set) => String(set.id) === String(event.target.value))
                         setRows((current) => updateRow(current, row.id, (item) => ({
                           ...item, setId: event.target.value, details: { ...item.details, set_code: chosen?.code || item.details.set_code },
-                          approved: false,
+                          editedFields: item.editedFields.includes('set_code') ? item.editedFields : [...item.editedFields, 'set_code'],
+                          approved: false, manualVerified: false,
                         })))
                       }}>
                         <option value="">Choose from Collections and Sets</option>
