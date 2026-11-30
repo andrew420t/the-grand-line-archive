@@ -503,7 +503,7 @@ export default function CardScanner({
         )}
         {!manualCropEnabled && <p className="scanner-manual-crop__required-note">Manual crop is off. The scanner will use the full original photo.</p>}
         {manualCropEnabled && !manualCropSelectionMade && <p className="scanner-manual-crop__required-note">Draw a crop rectangle or edit the percentage fields first. The full photo can be selected if it contains only the card.</p>}
-        {manualCropEnabled && manualCropSelectionMade && !manualCropConfirmed && <p className="scanner-manual-crop__required-note">Confirm that the selection contains the printed card number before scanning.</p>}
+        {manualCropEnabled && manualCropSelectionMade && !manualCropConfirmed && <p className="scanner-manual-crop__required-note">{scanMode === 'number-only' ? 'Confirm that the selection contains the printed card number before scanning.' : 'Confirm that the selection includes all card edges before scanning.'}</p>}
       </section>
 
       {numberReadings.length > 0 && (
