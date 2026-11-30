@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { AlertCircle, Check, FileSpreadsheet, Upload, Download } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { buildNewProductPayload, EXTENDED_CARD_COLUMNS, resolveSetIdForCode } from './productSchema'
+import { buildNewProductPayload, EXTENDED_CARD_COLUMNS, resolveSetIdForCode, PRODUCT_STATUS } from './productSchema'
 import { findCatalogueMatches, catalogueMatchToForm } from './cardCatalogue'
 import CatalogueMatchCard from './CatalogueMatchCard'
 import { parseCsv, isBulkImportDuplicate, validateBulkImportNumericFields, preferCatalogueValue, hasExtendedCardValues, buildBulkImportTemplateCsv } from './bulkImportCsv'
@@ -167,8 +167,8 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
           catalogue_reference_image_url: row.catalogue_reference_image_url || '', catalogue_reference_image_source: row.catalogue_reference_image_source || '',
         }
         const payload = buildNewProductPayload(form, row.matchingSet?.id || '', usesExtended)
-        if (Number(payload.price) === 0) payload.status = 'inactive'
-        else payload.status = 'draft'
+        // Imported inventory is private until an administrator posts it.
+        payload.status = PRODUCT_STATUS.PRIVATE
         const insert = await supabase.from('products').insert(payload)
         if (insert.error) result.failures.push({ row: row._row, name: row.name, error: insert.error.message })
         else {
