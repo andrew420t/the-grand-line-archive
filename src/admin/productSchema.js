@@ -1,12 +1,11 @@
+// These keys identify the exact catalogue printing. Reference image URLs and
+// their source labels are intentionally not included: editing a card field must
+// not discard the SAMPLE artwork already selected by the administrator.
 export const CATALOGUE_IDENTITY_FIELDS = [
   'catalogue_match_id',
   'catalogue_printing_key',
-  'catalogue_reference_image_url',
-  'catalogue_reference_image_source',
-  'reference_image_url',
   'reference_printing_key',
   'reference_match_id',
-  'reference_image_source',
 ]
 
 export function normalizeSetCode(value) {
@@ -33,6 +32,9 @@ export function buildQuickAddFieldUpdate(current, field, value, sets = []) {
     ...current,
     [field]: value,
     ...(field === 'set_code' ? { set_id: resolveSetIdForCode(sets, value) } : {}),
+    // Drop only stale printing IDs/keys when the card identity is edited.
+    // Keep the image URL and provenance so the chosen SAMPLE artwork remains
+    // visible and can still be saved with the manually reviewed card details.
     ...(identityChanged ? Object.fromEntries(CATALOGUE_IDENTITY_FIELDS.map((key) => [key, ''])) : {}),
   }
 }
