@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Anchor, ArrowLeft, ArrowRight, LockKeyhole, ScanLine, ShieldCheck } from 'lucide-react'
+import { Anchor, ArrowLeft, ArrowRight, LockKeyhole, ShieldCheck } from 'lucide-react'
 import CardScanner from './admin/CardScanner'
 import { CARD_FIELDS } from './admin/cardParser'
 
@@ -81,7 +81,7 @@ export default function PreviewDemo() {
             <label className="form-field"><span>Card front photograph</span><input type="file" accept="image/*" onChange={addPhoto} /></label>
             {photos[0]?.previewUrl && <img src={photos[0].previewUrl} alt="Local preview of uploaded card" style={{ maxWidth: '320px', width: '100%', borderRadius: '12px' }} />}
             {notice && <p role="status">{notice}</p>}
-            <CardScanner photos={photos} fields={fields} setFields={setFields} rawText={rawText} setRawText={setRawText} onContinue={() => setNotice('Scan results are ready for review. Saving to inventory is disabled in this safe demo.')} />
+            <CardScanner photos={photos} fields={fields} setFields={setFields} rawText={rawText} setRawText={setRawText} onContinue={() => setNotice('Scan results are ready for review. Saving to inventory is disabled in this safe demo.')} disableRecognitionMemory />
             <div className="admin-security-note"><ShieldCheck size={16} /><span>Demo mode cannot create products, edit stock, upload images, change orders, or modify website settings.</span></div>
           </section>
         </main>
