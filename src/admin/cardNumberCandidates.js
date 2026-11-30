@@ -61,7 +61,7 @@ export function extractCardNumberCandidates(readings = []) {
 const OP_EB_CARD_NUMBER_PATTERN = /P?(OP|0P|EB|E8)\s*([O0-9]{2})\s*[-–—]\s*([O0-9]{3})/gi
 
 function normalizeOpEbCandidate(prefix, rawSet, rawNumber) {
-  const normalizedPrefix = prefix.toUpperCase().replace(/^0P$/, 'OP').replace(/^E8$/, 'EB')
+  const normalizedPrefix = prefix.toUpperCase().replace(/^(?:0P|5P)$/, 'OP').replace(/^E8$/, 'EB')
   const setNumber = rawSet.toUpperCase().replace(/O/g, '0')
   const cardNumber = rawNumber.toUpperCase().replace(/O/g, '0')
   if (!/^\d{2}$/.test(setNumber) || setNumber === '00' || !/^\d{3}$/.test(cardNumber)) return ''
