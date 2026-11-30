@@ -59,6 +59,20 @@ test('reconciles pinned DON design, observation, printing and locator population
   assert.equal(plan.locatorPlans[0].imageUrlClassification, 'THIRD_PARTY_TCGPLAYER_SOURCE_NOT_BANDAI_OFFICIAL');
 });
 
+test('rejects an unapproved source tree', () => {
+  const plan = buildDonTcgcsvPlan(fixture(), { sourceTree: 'not-the-pinned-tree' });
+  assert.equal(plan.status, 'BLOCKED_VALIDATION');
+  assert.ok(plan.errors.includes('Unapproved source tree'));
+});
+
+test('blocks incorrect source variant populations', () => {
+  const data = fixture();
+  data.printings[0].variant = 'foil';
+  const plan = buildDonTcgcsvPlan(data);
+  assert.equal(plan.status, 'BLOCKED_VALIDATION');
+  assert.ok(plan.errors.some(error => error.includes('printingVariants.normal')));
+});
+
 test('blocks a missing DON observation instead of manufacturing one', () => {
   const data = fixture();
   data.observations.pop();
