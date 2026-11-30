@@ -120,3 +120,29 @@ test('number-only crop confirmation is separate from full-card confirmation', ()
     x: 447, y: 1382, width: 128, height: 112,
   })
 })
+
+test('maps a fixed number viewfinder into the zoomed image source coordinates', async () => {
+  const { calculateViewfinderCrop } = await import('../src/admin/cardNumberRegion.js')
+  const crop = calculateViewfinderCrop(
+    { left: 120, top: 180, width: 360, height: 60 },
+    { left: 0, top: 0, width: 600, height: 400 },
+  )
+  assert.deepEqual(crop, { x: 0.2, y: 0.45, width: 0.6, height: 0.15 })
+})
+
+test('rejects a viewfinder that extends outside the zoomed photograph', async () => {
+  const { calculateViewfinderCrop } = await import('../src/admin/cardNumberRegion.js')
+  assert.equal(calculateViewfinderCrop(
+    { left: 500, top: 180, width: 160, height: 60 },
+    { left: 0, top: 0, width: 600, height: 400 },
+  ), null)
+})
+
+test('maps viewfinder coordinates correctly after image zoom and pan', async () => {
+  const { calculateViewfinderCrop } = await import('../src/admin/cardNumberRegion.js')
+  const crop = calculateViewfinderCrop(
+    { left: 200, top: 250, width: 300, height: 60 },
+    { left: 50, top: 100, width: 600, height: 400 },
+  )
+  assert.deepEqual(crop, { x: 0.25, y: 0.375, width: 0.5, height: 0.15 })
+})
