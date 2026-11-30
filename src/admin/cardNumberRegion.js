@@ -242,3 +242,34 @@ export async function prepareCardNumberRegions(file, manualCrop = null, confirme
     URL.revokeObjectURL(sourceUrl)
   }
 }
+
+/**
+ * Convert the fixed on-screen number viewfinder into source-image coordinates.
+ * Both rectangles are DOMRect-like values measured after the image has been
+ * zoomed and panned. The frame must sit completely inside the visible image.
+ */
+export function calculateViewfinderCrop(frameRect, imageRect) {
+  if (!frameRect || !imageRect) return null
+  const values = [
+    frameRect.left, frameRect.top, frameRect.width, frameRect.height,
+    imageRect.left, imageRect.top, imageRect.width, imageRect.height,
+  ].map(Number)
+  if (!values.every(Number.isFinite)) return null
+  const [frameLeft, frameTop, frameWidth, frameHeight, imageLeft, imageTop, imageWidth, imageHeight] = values
+  if (frameWidth <= 0 || frameHeight <= 0 || imageWidth <= 0 || imageHeight <= 0) return null
+  const epsilon = 1
+  if (
+    frameLeft < imageLeft - epsilon ||
+    frameTop < imageTop - epsilon ||
+    frameLeft + frameWidth > imageLeft + imageWidth + epsilon ||
+    frameTop + frameHeight > imageTop + imageHeight + epsilon
+  ) return null
+  const x = Math.max(0, (frameLeft - imageLeft) / imageWidth)
+  const y = Math.max(0, (frameTop - imageTop) / imageHeight)
+  const right = Math.min(1, (frameLeft + frameWidth - imageLeft) / imageWidth)
+  const bottom = Math.min(1, (frameTop + frameHeight - imageTop) / imageHeight)
+  const crop = { x, y, width: right - x, height: bottom - y }
+  return validateManualCardCrop(crop, Math.round(imageWidth), Math.round(imageHeight), 'number-only')
+    ? crop
+    : null
+}
