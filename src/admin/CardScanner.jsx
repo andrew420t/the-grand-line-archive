@@ -23,6 +23,7 @@ export default function CardScanner({
   rawText,
   setRawText,
   onContinue,
+  disableRecognitionMemory = false,
 }) {
   const [recognitionLanguage, setRecognitionLanguage] = useState('eng')
   const [scanMode, setScanMode] = useState('full-card')
@@ -361,7 +362,7 @@ export default function CardScanner({
       applyCatalogueMatch(selectedAutoMatch)
       setMatchConfirmationOpen(false)
       let memoryMessage = ''
-      if (frontPhoto?.file) {
+      if (frontPhoto?.file && !disableRecognitionMemory) {
         try {
           const result = await rememberVerifiedCardImage(frontPhoto.file, selectedAutoMatch)
           memoryMessage = result.shared?.saved
