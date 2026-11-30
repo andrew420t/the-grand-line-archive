@@ -228,7 +228,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
     row.approved ? duplicateKind(row, rows, products, sets) : null,
   ])), [rows, products, sets])
 
-  const importableRows = rows.filter((row) => row.approved && !row.imported && !duplicateById.get(row.id))
+  const importableRows = rows.filter((row) => row.approved && canApprove(row) && !row.imported && !duplicateById.get(row.id))
   const blockedApprovedCount = summary.approved - importableRows.length
 
   const loadInput = (text, name = '') => {
@@ -655,7 +655,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
                       <select value={row.setId} disabled={row.imported} onChange={(event) => {
                         const chosen = sets.find((set) => String(set.id) === String(event.target.value))
                         setRows((current) => updateRow(current, row.id, (item) => ({
-                          ...item, setId: event.target.value, details: { ...item.details, set_code: chosen?.code || item.details.set_code },
+                          ...item, setId: event.target.value, details: { ...item.details, set_code: chosen?.code || '' },
                           editedFields: item.editedFields.includes('set_code') ? item.editedFields : [...item.editedFields, 'set_code'],
                           approved: false, manualVerified: false,
                         })))
@@ -670,8 +670,8 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
                         {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
                       </select>
                     </label>
-                    <label className="form-field"><span>Selling price · GBP</span><input type="number" min="0" step="0.01" value={row.price_gbp} disabled={row.imported} placeholder="0.00" onChange={(event) => setRows((current) => updateRow(current, row.id, (item) => ({ ...item, price_gbp: event.target.value })))}/></label>
-                    <label className="form-field"><span>Quantity</span><input type="number" min="0" step="1" value={row.stock_quantity} disabled={row.imported} onChange={(event) => setRows((current) => updateRow(current, row.id, (item) => ({ ...item, stock_quantity: event.target.value })))}/></label>
+                    <label className="form-field"><span>Selling price · GBP</span><input type="number" min="0" step="0.01" value={row.price_gbp} disabled={row.imported} placeholder="0.00" onChange={(event) => setRows((current) => updateRow(current, row.id, (item) => ({ ...item, price_gbp: event.target.value, approved: false })))}/></label>
+                    <label className="form-field"><span>Quantity</span><input type="number" min="0" step="1" value={row.stock_quantity} disabled={row.imported} onChange={(event) => setRows((current) => updateRow(current, row.id, (item) => ({ ...item, stock_quantity: event.target.value, approved: false })))}/></label>
                     <label className="form-field"><span>Condition</span><select value={row.condition} disabled={row.imported} onChange={(event) => setRows((current) => updateRow(current, row.id, (item) => ({ ...item, condition: event.target.value })))}>
                       {['Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged'].map((condition) => <option key={condition} value={condition}>{condition}</option>)}
                     </select></label>
