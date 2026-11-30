@@ -499,7 +499,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
                 ...matrixReport.missingSlots.map(() => ({ status: IMAGE_CHECK_STATUS.MISSING })),
               ], matrixReport.expectedTotal)
               return <p className="muted-copy">
-                {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.EXACT_LOADED).length} exact loaded · {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.ALTERNATIVE_LOADED).length} alternative loaded · {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.BASE_FALLBACK_LOADED).length} base fallback loaded · {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.MISSING).length} confirmed missing · {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.TEMPORARY_FAILURE).length} temporary failures · {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.TIMEOUT).length} timed out · {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.INVALID_URL).length} invalid URLs · {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.NO_REFERENCE).length} no image reference · {summary.remaining} unchecked ({matrixReport.expectedTotal} discovered records; {matrixReport.language.toUpperCase()}).
+                {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.EXACT_LOADED).length} exact loaded · {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.ALTERNATIVE_LOADED).length} alternative loaded · {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.BASE_FALLBACK_LOADED).length} base fallback loaded · {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.MISSING).length} confirmed missing · {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.TEMPORARY_FAILURE).length} temporary failures · {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.TIMEOUT).length} timed out · {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.INVALID_URL).length} invalid URLs · {matrixResults.filter((item) => item.status === IMAGE_CHECK_STATUS.NO_REFERENCE).length} no image reference · {summary.remaining} unchecked ({matrixReport.expectedTotal} discovered records; {String(matrixReport.language || 'en').toUpperCase()}).
               </p>
             })()}
             {matrixReport && <details className="catalogue-health-missing">
@@ -507,7 +507,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
               <div className="catalogue-health-table">
                 {matrixResults.map((item) => <div className="catalogue-health-row" key={item.id}>
                   <strong>{item.setCode || 'Unassigned'} · {item.cardNumber || 'No card number'}</strong>
-                  <span>{item.languageCode?.toUpperCase() || matrixReport.language.toUpperCase()}</span>
+                  <span>{item.languageCode?.toUpperCase() || String(matrixReport.language || 'en').toUpperCase()}</span>
                   <span>{item.status}{item.httpStatus ? ' · HTTP ' + item.httpStatus : ''}{item.upstreamStatus ? ' · upstream ' + item.upstreamStatus : ''}{item.proxyError ? ' · ' + item.proxyError : ''}{item.checkedAt ? ' · checked ' + new Date(item.checkedAt).toLocaleString() : ''} · {item.source || 'No image source'}</span>
                   <details><summary>Candidate provenance ({item.candidateResults?.length || 0})</summary>
                     {(item.candidateResults || []).map((candidate, index) => <p key={candidate.candidateUrl + index} className="muted-copy">
@@ -553,7 +553,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
                 {coverage.missingImageSamples.map((item) => (
                   <div className="catalogue-health-row" key={item.printingKey}>
                     <strong>{item.cardNumber || 'No card number'}</strong>
-                    <span>{item.language.toUpperCase()} · {item.sourceSite}</span>
+                    <span>{String(item.language || 'unknown').toUpperCase()} · {item.sourceSite}</span>
                     <span>{[item.rarity, item.variant].filter(Boolean).join(' / ') || 'Not supplied'} · {item.setCode || item.numberPrefixHint || 'Unassigned'}</span>
                   </div>
                 ))}
