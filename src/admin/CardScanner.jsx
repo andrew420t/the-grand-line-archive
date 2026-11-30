@@ -6,7 +6,7 @@ import { findCatalogueMatches, catalogueMatchToForm, collectrSearchUrl } from '.
 import { mergeCatalogueScannerFields } from './productSchema'
 import CatalogueReferenceImage from './CatalogueReferenceImage'
 import { findRememberedCardImage, findSharedRememberedCardImage, rememberVerifiedCardImage } from './cardRecognitionMemory'
-import { prepareCardNumberRegions, prepareManualCardCropFile } from './cardNumberRegion'
+import { calculateViewfinderCrop, prepareCardNumberRegions, prepareManualCardCropFile } from './cardNumberRegion'
 import { extractCardNumberCandidates, extractOpEbCardNumberCandidates } from './cardNumberCandidates'
 
 const confidenceLabel = (field) => {
@@ -52,6 +52,12 @@ export default function CardScanner({
   const [manualCropPercent, setManualCropPercent] = useState({ x: 0, y: 0, width: 100, height: 100 })
   const cropPreviewRef = useRef(null)
   const cropDragRef = useRef(null)
+  const numberViewfinderRef = useRef(null)
+  const numberViewfinderImageRef = useRef(null)
+  const numberViewfinderFrameRef = useRef(null)
+  const numberViewfinderDragRef = useRef(null)
+  const [numberViewfinderZoom, setNumberViewfinderZoom] = useState(2.8)
+  const [numberViewfinderPan, setNumberViewfinderPan] = useState({ x: 0, y: 0 })
 
   const frontPhoto = photos.find((photo) => photo.role === 'front') || photos[0]
   const hasReview =
@@ -73,14 +79,14 @@ export default function CardScanner({
   }
 
   useEffect(() => {
-    // Never assume a fixed number position: uploaded photos can have different
-    // dimensions, margins and framing. A number-only crop is always selected
-    // by the user on the current photograph, or OCR scans the full photo.
+    // Reset framing whenever the source photo or scan mode changes.
     setManualCropPercent({ x: 0, y: 0, width: 100, height: 100 })
     setManualCropEnabled(false)
     setManualCropConfirmed(false)
     setManualCropConfirmedForFile(null)
     setManualCropSelectionMade(false)
+    setNumberViewfinderZoom(2.8)
+    setNumberViewfinderPan({ x: 0, y: 0 })
   }, [frontPhoto?.file, scanMode])
 
   const updateField = (key, value) => {
@@ -135,7 +141,7 @@ export default function CardScanner({
       setError('Add a card-front photograph in the photo panel before scanning.')
       return
     }
-    if (manualCropEnabled && !manualCropReady) {
+    if (scanMode !== 'number-only' && manualCropEnabled && !manualCropReady) {
       setError('Select the crop area and confirm it, or disable manual cropping to scan the full photo.')
       setStatus('')
       return
@@ -184,13 +190,24 @@ export default function CardScanner({
       setStatus(scanMode === 'number-only'
         ? 'Number-only mode: reading only the OP/EB card-number format…'
         : 'Finding the card number: checking bottom edges in upright, sideways and rotated orientations…')
-      // Pass null when the crop tool is off. This is the explicit full-photo
-      // path; a non-null crop remains subject to the user's confirmation.
-      const manualCrop = manualCropEnabled
-        ? Object.fromEntries(Object.entries(manualCropPercent).map(([key, value]) => [key, Number(value) / 100]))
+      // Number-only mode always scans the fixed viewfinder rectangle. The
+      // photograph is zoomed/panned behind that frame, independent of source size.
+      const numberOnlyCrop = scanMode === 'number-only'
+        ? calculateViewfinderCrop(
+          numberViewfinderFrameRef.current?.getBoundingClientRect(),
+          numberViewfinderImageRef.current?.getBoundingClientRect(),
+        )
         : null
-      const numberRegions = scanMode === 'number-only' && manualCropEnabled
-        ? [{ label: 'Manual number-area crop', file: await prepareManualCardCropFile(frontPhoto.file, manualCrop, manualCropConfirmed, scanMode) }]
+      if (scanMode === 'number-only' && !numberOnlyCrop) {
+        throw new Error('Move and zoom the photograph until the complete OP/EB card number fits inside the viewfinder rectangle.')
+      }
+      const manualCrop = scanMode === 'number-only'
+        ? numberOnlyCrop
+        : manualCropEnabled
+          ? Object.fromEntries(Object.entries(manualCropPercent).map(([key, value]) => [key, Number(value) / 100]))
+          : null
+      const numberRegions = scanMode === 'number-only'
+        ? [{ label: 'Number viewfinder', file: await prepareManualCardCropFile(frontPhoto.file, numberOnlyCrop, true, 'number-only') }]
         : await prepareCardNumberRegions(frontPhoto.file, manualCrop, manualCropConfirmed)
       const numberResults = await Promise.all(numberRegions.map(async (region) => {
         const numberOnlyOcr = scanMode === 'number-only'
@@ -431,7 +448,7 @@ export default function CardScanner({
           <p className="eyebrow">01 · SOURCE PHOTOGRAPH</p>
           <h3>Use the clearest front image.</h3>
           <p>Keep the card square to the camera, in focus, and evenly lit. Front/back and detail images remain linked for the stock record.</p>
-          <button className="button button--gold" type="button" disabled={!frontPhoto || scanning || !manualCropReady} onClick={scanCard}>
+          <button className="button button--gold" type="button" disabled={!frontPhoto || scanning || (scanMode !== 'number-only' && !manualCropReady)} onClick={scanCard}>
             {scanning ? <LoaderCircle className="spin-icon" size={16} /> : <ScanLine size={16} />}
             {scanning ? `Scanning… ${progress}%` : hasReview ? 'Rescan card' : 'Scan card'}
           </button>
@@ -440,6 +457,137 @@ export default function CardScanner({
         </div>
       </div>
 
+      {scanMode === 'number-only' ? (
+        <section className="scanner-manual-crop" aria-labelledby="scanner-number-viewfinder-title">
+          <div className="scanner-manual-crop__heading">
+            <div>
+              <p className="eyebrow">NUMBER-ONLY VIEWFINDER</p>
+              <h3 id="scanner-number-viewfinder-title">Line up the card number</h3>
+              <p>Drag the photograph behind the fixed rectangle and adjust the zoom until only the OP/EB card number is inside the guide. The scanner reads that rectangle only; the SP rarity mark and symbols outside it are ignored.</p>
+            </div>
+          </div>
+          {frontPhoto?.previewUrl ? (
+            <>
+              <div
+                ref={numberViewfinderRef}
+                onPointerDown={(event) => {
+                  if (scanning) return
+                  event.preventDefault()
+                  event.currentTarget.setPointerCapture?.(event.pointerId)
+                  numberViewfinderDragRef.current = {
+                    x: event.clientX,
+                    y: event.clientY,
+                    panX: numberViewfinderPan.x,
+                    panY: numberViewfinderPan.y,
+                  }
+                }}
+                onPointerMove={(event) => {
+                  const start = numberViewfinderDragRef.current
+                  if (!start || scanning) return
+                  setNumberViewfinderPan({
+                    x: start.panX + event.clientX - start.x,
+                    y: start.panY + event.clientY - start.y,
+                  })
+                }}
+                onPointerUp={() => { numberViewfinderDragRef.current = null }}
+                onPointerCancel={() => { numberViewfinderDragRef.current = null }}
+                role="group"
+                aria-label="Move the card photograph behind the fixed card-number viewfinder"
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  maxWidth: '560px',
+                  margin: '16px auto',
+                  aspectRatio: '4 / 3',
+                  maxHeight: '420px',
+                  overflow: 'hidden',
+                  background: '#080807',
+                  border: '1px solid rgba(196, 164, 104, 0.55)',
+                  borderRadius: '8px',
+                  touchAction: 'none',
+                  cursor: scanning ? 'default' : 'grab',
+                  userSelect: 'none',
+                }}
+              >
+                <img
+                  ref={numberViewfinderImageRef}
+                  src={frontPhoto.previewUrl}
+                  alt="Zoomable card photograph; align the printed card number with the rectangle"
+                  draggable="false"
+                  style={{
+                    position: 'absolute',
+                    left: '50%',
+                    top: '50%',
+                    width: 'auto',
+                    height: 'auto',
+                    maxWidth: '100%',
+                    maxHeight: '100%',
+                    objectFit: 'contain',
+                    pointerEvents: 'none',
+                    userSelect: 'none',
+                    transform: `translate(calc(-50% + ${numberViewfinderPan.x}px), calc(-50% + ${numberViewfinderPan.y}px)) scale(${numberViewfinderZoom})`,
+                    transformOrigin: 'center center',
+                  }}
+                />
+                <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2 }}>
+                  <div style={{ position: 'absolute', inset: '0 0 59% 0', background: 'rgba(0,0,0,0.48)' }} />
+                  <div style={{ position: 'absolute', inset: '59% 0 0 0', background: 'rgba(0,0,0,0.48)' }} />
+                  <div style={{ position: 'absolute', left: 0, top: '41%', width: '8%', height: '18%', background: 'rgba(0,0,0,0.48)' }} />
+                  <div style={{ position: 'absolute', right: 0, top: '41%', width: '8%', height: '18%', background: 'rgba(0,0,0,0.48)' }} />
+                </div>
+                <div
+                  ref={numberViewfinderFrameRef}
+                  style={{
+                    position: 'absolute',
+                    zIndex: 3,
+                    left: '8%',
+                    top: '41%',
+                    width: '84%',
+                    height: '18%',
+                    boxSizing: 'border-box',
+                    border: '3px solid #d9b66f',
+                    borderRadius: '5px',
+                    boxShadow: '0 0 0 1px rgba(0,0,0,0.75), inset 0 0 0 1px rgba(255,255,255,0.18)',
+                    pointerEvents: 'none',
+                  }}
+                />
+                <span style={{
+                  position: 'absolute',
+                  zIndex: 4,
+                  left: '50%',
+                  bottom: '8px',
+                  transform: 'translateX(-50%)',
+                  padding: '4px 9px',
+                  borderRadius: '4px',
+                  background: 'rgba(0,0,0,0.78)',
+                  color: '#f4e5c2',
+                  fontSize: '11px',
+                  letterSpacing: '0.08em',
+                  whiteSpace: 'nowrap',
+                  pointerEvents: 'none',
+                }}>PLACE OPxx-xxx / EBxx-xxx HERE</span>
+              </div>
+              <label className="form-field" style={{ display: 'block', maxWidth: '560px', margin: '0 auto' }}>
+                <span>Zoom photograph · {numberViewfinderZoom.toFixed(1)}×</span>
+                <input
+                  type="range"
+                  min="1"
+                  max="6"
+                  step="0.1"
+                  value={numberViewfinderZoom}
+                  disabled={scanning}
+                  onChange={(event) => setNumberViewfinderZoom(Number(event.target.value))}
+                  style={{ width: '100%', accentColor: '#d9b66f' }}
+                />
+              </label>
+              <p className="scanner-manual-crop__note">Tip: drag the photo up or down to bring the small printed number into the gold rectangle, then zoom until the full number is clear. The gold rectangle is the only area sent to number OCR.</p>
+              <button className="button button--quiet" type="button" disabled={scanning} onClick={() => { setNumberViewfinderZoom(2.8); setNumberViewfinderPan({ x: 0, y: 0 }) }}>Reset viewfinder</button>
+            </>
+          ) : (
+            <p className="scanner-manual-crop__required-note">Add a front photograph to use the number viewfinder.</p>
+          )}
+        </section>
+      ) : (
       <section className="scanner-manual-crop" aria-labelledby="scanner-manual-crop-title">
         <div className="scanner-manual-crop__heading">
           <div>
@@ -516,6 +664,7 @@ export default function CardScanner({
         {manualCropEnabled && manualCropSelectionMade && !manualCropConfirmed && <p className="scanner-manual-crop__required-note">{scanMode === 'number-only' ? 'Confirm that the selection contains the printed card number before scanning.' : 'Confirm that the selection includes all card edges before scanning.'}</p>}
       </section>
 
+      )}
       {numberReadings.length > 0 && (
         <section className="scanner-number-readings" aria-live="polite">
           <div>

@@ -137,6 +137,7 @@ test('number-only OCR accepts only OP/EB plus two set digits, dash and three car
     ['POP05-06756 3 57', 'OP05-067'],
     ['P OP05-067', 'OP05-067'],
     ['0P05-067', 'OP05-067'],
+    ['5P05-067', 'OP05-067'],
     ['E801-014', 'EB01-014'],
     ['OP O5-067', 'OP05-067'],
     ['EB01-0O4', 'EB01-004'],

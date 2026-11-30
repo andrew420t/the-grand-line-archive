@@ -58,8 +58,8 @@ export async function prepareManualCardCropFile(file, crop, confirmed = false, c
       const bounds = requireConfirmedManualCardCrop(crop, image.width, image.height, confirmed, cropMode)
       // Add a little breathing room around the printed number, clamp it to the
       // original photo, then grayscale, enhance contrast, sharpen and upscale.
-      const padX = Math.max(2, Math.round(bounds.width * 0.08))
-      const padY = Math.max(2, Math.round(bounds.height * 0.12))
+      const padX = Math.max(1, Math.round(bounds.width * 0.02))
+      const padY = Math.max(1, Math.round(bounds.height * 0.05))
       const left = Math.max(0, bounds.x - padX)
       const top = Math.max(0, bounds.y - padY)
       const right = Math.min(image.width, bounds.x + bounds.width + padX)
@@ -241,4 +241,36 @@ export async function prepareCardNumberRegions(file, manualCrop = null, confirme
   } finally {
     URL.revokeObjectURL(sourceUrl)
   }
+}
+
+/**
+ * Convert the fixed on-screen number viewfinder into source-image coordinates.
+ * Both rectangles are DOMRect-like values measured after the image has been
+ * zoomed and panned. The frame must sit completely inside the visible image.
+ */
+export function calculateViewfinderCrop(frameRect, imageRect) {
+  if (!frameRect || !imageRect) return null
+  const values = [
+    frameRect.left, frameRect.top, frameRect.width, frameRect.height,
+    imageRect.left, imageRect.top, imageRect.width, imageRect.height,
+  ].map(Number)
+  if (!values.every(Number.isFinite)) return null
+  const [frameLeft, frameTop, frameWidth, frameHeight, imageLeft, imageTop, imageWidth, imageHeight] = values
+  if (frameWidth <= 0 || frameHeight <= 0 || imageWidth <= 0 || imageHeight <= 0) return null
+  const epsilon = 1
+  if (
+    frameLeft < imageLeft - epsilon ||
+    frameTop < imageTop - epsilon ||
+    frameLeft + frameWidth > imageLeft + imageWidth + epsilon ||
+    frameTop + frameHeight > imageTop + imageHeight + epsilon
+  ) return null
+  const round = (value) => Math.round(value * 1e6) / 1e6
+  const x = round(Math.max(0, (frameLeft - imageLeft) / imageWidth))
+  const y = round(Math.max(0, (frameTop - imageTop) / imageHeight))
+  const right = round(Math.min(1, (frameLeft + frameWidth - imageLeft) / imageWidth))
+  const bottom = round(Math.min(1, (frameTop + frameHeight - imageTop) / imageHeight))
+  const crop = { x, y, width: round(right - x), height: round(bottom - y) }
+  return validateManualCardCrop(crop, Math.round(imageWidth), Math.round(imageHeight), 'number-only')
+    ? crop
+    : null
 }
