@@ -21,7 +21,7 @@ export default function AccountSettings({ user, profile, onProfileUpdated, onUse
     // has just selected in this form.
     setDisplayName(user?.user_metadata?.display_name || user?.user_metadata?.full_name || profile?.display_name || '')
     setAvatarKey(user?.user_metadata?.avatar_key || profile?.avatar_key || 'luffy')
-  }, [user?.id])
+  }, [user?.id, user?.user_metadata?.display_name, user?.user_metadata?.full_name, user?.user_metadata?.avatar_key, profile?.display_name, profile?.avatar_key])
 
   const saveProfile = async (event) => {
     event.preventDefault()
