@@ -332,7 +332,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
     setRows((current) => updateRow(current, rowId, (row) => applyCatalogueMatch(row, match, sets)))
   }
 
-  const useCatalogueValue = (rowId, field, value) => {
+  const copyCatalogueValue = (rowId, field, value) => {
     // This value came from the currently selected printing, not a manual
     // override. Let it refresh if the admin later chooses another printing.
     setRows((current) => updateRow(current, rowId, (row) => ({
@@ -632,7 +632,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
                                   disabled={row.imported}
                                   onChange={(event) => updateDetail(row.id, item.key, event.target.value)}
                                 />
-                                {item.found && item.found !== String(row.details[item.key] ?? '') && <button className="text-button" type="button" onClick={() => useCatalogueValue(row.id, item.key, item.found)}>Use catalogue</button>}
+                                {item.found && item.found !== String(row.details[item.key] ?? '') && <button className="text-button" type="button" onClick={() => copyCatalogueValue(row.id, item.key, item.found)}>Use catalogue</button>}
                               </td>
                               <td><span className={`bulk-card-lookup-field-status field-${item.status}`}>{item.status === 'match' ? 'Matches' : item.status === 'different' ? 'Different' : item.status === 'catalogue-only' ? 'Catalogue only' : item.status === 'not-in-catalogue' ? 'Not listed' : 'Not supplied'}</span></td>
                             </tr>
