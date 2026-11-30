@@ -58,6 +58,7 @@ export function buildDonTcgcsvPlan(data, {
   uniqueIndex(data.locators, 'key', 'TCGCSV locators', errors);
 
   const referencedPrintingKeys = new Set();
+  const printingToDesign = new Map();
   const designPlans = [];
   const printingPlans = [];
   const locatorPlans = [];
@@ -88,6 +89,9 @@ export function buildDonTcgcsvPlan(data, {
     const setAssignments = [];
     for (const printingKey of design.printing_keys || []) {
       referencedPrintingKeys.add(printingKey);
+      const previousDesign = printingToDesign.get(printingKey);
+      if (previousDesign && previousDesign !== design.key) errors.push(`DON printing ${printingKey}: assigned to multiple DON designs`);
+      else printingToDesign.set(printingKey, design.key);
       const assignmentKey = `${printingKey}|${design.set_slug}`;
       if (assignmentKeys.has(assignmentKey)) errors.push(`Duplicate DON set assignment ${assignmentKey}`);
       assignmentKeys.add(assignmentKey);
@@ -116,7 +120,7 @@ export function buildDonTcgcsvPlan(data, {
       errors.push(`DON printing ${printingKey}: TCGCSV printing missing`);
       continue;
     }
-    if (printing.card_key !== [...donByCard.values()].find(row => (row.printing_keys || []).includes(printingKey))?.key) {
+    if (printing.card_key !== printingToDesign.get(printingKey)) {
       errors.push(`DON printing ${printingKey}: card identity does not match its DON design association`);
     }
     if (printing.site !== 'tcgcsv' || printing.rarity !== 'DON') {
