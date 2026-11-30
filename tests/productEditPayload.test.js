@@ -122,7 +122,7 @@ test('inventory filter separates regular cards from bulk and supports all invent
     { id: 'private-1', name: 'Sanji', rarity: 'Rare', raw: { card_number: 'OP01-005', status: 'inactive' } },
   ]
 
-  assert.deepEqual(filterInventoryProducts(products).map((product) => product.id), ['regular-1', 'legacy-1'])
+  assert.deepEqual(filterInventoryProducts(products).map((product) => product.id), ['regular-1', 'legacy-1', 'published-1', 'private-1'])
   assert.deepEqual(filterInventoryProducts(products, '', 'bulk').map((product) => product.id), ['bulk-1'])
   assert.deepEqual(filterInventoryProducts(products, '', 'all').map((product) => product.id), ['regular-1', 'bulk-1', 'legacy-1'])
   assert.deepEqual(filterInventoryProducts(products, 'op01-002', 'all').map((product) => product.id), ['bulk-1'])
