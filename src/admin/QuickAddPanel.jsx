@@ -213,6 +213,7 @@ export default function QuickAddPanel({
   }
 
   const inferredSetId = form.set_id || resolveSetIdForCode(sets, form.set_code)
+  const orderedSets = [...sets].sort((a, b) => String(a.name || a.code || '').localeCompare(String(b.name || b.code || '')))
 
   const checkDuplicates = async (setId, includeVariantMetadata) => {
     if (!form.card_number.trim()) return []
@@ -516,7 +517,8 @@ export default function QuickAddPanel({
               <CatalogueMatchCard key={match.id} match={match} onUseDetails={() => applyCatalogueMatch(match)} useLabel="Use this printing" />
             ))}
           </div>
-          <label className="form-field"><span>Set code</span><input value={form.set_code} onChange={(event) => setField('set_code', event.target.value)} placeholder="OP05" /><small>Matched to the existing sets.code value.</small></label>
+          <label className="form-field"><span>Set code</span><input value={form.set_code} onChange={(event) => setField('set_code', event.target.value)} placeholder="OP05" /><small>Enter a code, or choose the exact set from the list beside it.</small></label>
+          <label className="form-field"><span>Choose collection / set manually</span><select value={inferredSetId} onChange={(event) => { const selected = orderedSets.find((set) => String(set.id) === event.target.value); setForm((current) => ({ ...buildQuickAddFieldUpdate(current, 'set_code', selected?.code || '', sets), set_id: event.target.value })); setAllowVariant(false); setDuplicateMatches([]); setError(''); setSuccess('') }}><option value="">Choose a set from Collections and Sets</option>{orderedSets.map((set) => <option value={set.id} key={set.id}>{set.name || 'Unnamed set'}{set.code ? ` · ${set.code}` : ''}</option>)}</select><small>This list comes directly from Admin → Collections and Sets. Selecting a row sets its exact database ID, even if its display name and code differ.</small></label>
           <label className="form-field"><span>Rarity</span><select value={form.rarity} onChange={(event) => setField('rarity', event.target.value)}><option value="">Choose rarity</option>{[...new Set([...rarityOptions, ...products.map((product) => product.rarity).filter(Boolean)])].map((rarity) => <option key={rarity}>{rarity}</option>)}</select></label>
           <label className="form-field"><span>Colour</span><input value={form.color} onChange={(event) => setField('color', event.target.value)} placeholder="Red" /></label>
           <label className="form-field"><span>Power</span><input inputMode="numeric" value={form.power} onChange={(event) => setField('power', event.target.value.replace(/[^\d]/g, ''))} placeholder="5000" /></label>
@@ -526,7 +528,7 @@ export default function QuickAddPanel({
           <label className="form-field"><span>Language</span><select value={form.language} onChange={(event) => setField('language', event.target.value)}><option value="">Choose language</option>{languageOptions.map((language) => <option key={language}>{language}</option>)}</select></label>
           <label className="form-field"><span>Condition</span><select value={form.condition} onChange={(event) => setField('condition', event.target.value)}><option>Near Mint</option><option>Lightly Played</option><option>Moderately Played</option><option>Heavily Played</option><option>Damaged</option></select></label>
           <label className="form-field"><span>Category</span><select value={form.category_id} onChange={(event) => setField('category_id', event.target.value)}><option value="">Choose category</option>{categories.map((category) => <option value={category.id} key={category.id}>{category.name}</option>)}</select></label>
-          <label className="form-field"><span>Collection / set</span><select value={inferredSetId} onChange={(event) => { const selected = sets.find((set) => String(set.id) === event.target.value); setForm((current) => ({ ...buildQuickAddFieldUpdate(current, 'set_code', selected?.code || '', sets), set_id: event.target.value })); setAllowVariant(false); setDuplicateMatches([]); setError('') }}><option value="">Choose set</option>{sets.map((set) => <option value={set.id} key={set.id}>{set.name}{set.code ? ` · ${set.code}` : ''}</option>)}</select></label>
+
           <label className="form-field"><span>Variant label</span><input value={form.variant_label} onChange={(event) => setField('variant_label', event.target.value)} placeholder="Parallel / alternate art, if applicable" /></label>
           <label className="check-field"><input type="checkbox" checked={form.featured} onChange={(event) => setField('featured', event.target.checked)} /><span>Feature this product on the homepage</span></label>
           <label className="form-field form-field--wide"><span>Product description</span><textarea rows="3" value={form.description} onChange={(event) => setField('description', event.target.value)} /></label>
