@@ -29,6 +29,21 @@ test('keeps invalid pasted rows visible with a validation issue', () => {
   assert.match(rows[1].issue, /format not recognised/)
 })
 
+test('does not mistake a single invalid pasted token for a CSV header', () => {
+  const rows = parseBulkCardLookupInput('not-a-card-number')
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].card_number, '')
+  assert.match(rows[0].issue, /format not recognised/)
+})
+
+test('recognizes English abbreviations when narrowing catalogue printing options', () => {
+  const matches = [
+    { id: 'en', printingKey: 'base', cardNumber: 'OP15-110', name: 'Brahham', language: 'English', languageCode: 'en', setCode: 'OP15', variant: 'Base' },
+    { id: 'jp', printingKey: 'base', cardNumber: 'OP15-110', name: 'ブラハム', language: 'Japanese', languageCode: 'jp', setCode: 'OP15', variant: 'Base' },
+  ]
+  assert.equal(findUniqueCatalogueMatch(matches, { card_number: 'OP15-110', language: 'EN' }).id, 'en')
+})
+
 test('parses headed CSV details as uploaded values for later comparison', () => {
   const rows = parseBulkCardLookupInput([
     'Card Number,Card Name,Set Code,Rarity,Language,Power,Price,Quantity',
