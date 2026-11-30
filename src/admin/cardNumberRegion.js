@@ -58,8 +58,8 @@ export async function prepareManualCardCropFile(file, crop, confirmed = false, c
       const bounds = requireConfirmedManualCardCrop(crop, image.width, image.height, confirmed, cropMode)
       // Add a little breathing room around the printed number, clamp it to the
       // original photo, then grayscale, enhance contrast, sharpen and upscale.
-      const padX = Math.max(2, Math.round(bounds.width * 0.08))
-      const padY = Math.max(2, Math.round(bounds.height * 0.12))
+      const padX = Math.max(1, Math.round(bounds.width * 0.02))
+      const padY = Math.max(1, Math.round(bounds.height * 0.05))
       const left = Math.max(0, bounds.x - padX)
       const top = Math.max(0, bounds.y - padY)
       const right = Math.min(image.width, bounds.x + bounds.width + padX)
