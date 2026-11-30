@@ -359,6 +359,7 @@ function Metric({ icon: Icon, label, value }) {
 function ProductsSection({ products, categories, sets, onRefresh }) {
   const [query, setQuery] = useState('')
   const [bulkFilter, setBulkFilter] = useState('regular')
+  const [publicationFilter, setPublicationFilter] = useState('all')
   const [changes, setChanges] = useState({})
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
@@ -369,7 +370,7 @@ function ProductsSection({ products, categories, sets, onRefresh }) {
   const [lookupBusy, setLookupBusy] = useState(false)
   const [lookupSaving, setLookupSaving] = useState(false)
   const [lookupError, setLookupError] = useState('')
-  const visibleProducts = filterInventoryProducts(products, query, bulkFilter)
+  const visibleProducts = filterInventoryProducts(products, query, bulkFilter, publicationFilter)
 
   const valueFor = (product, field) =>
     changes[product.id]?.[field] ?? String(product.raw?.[field] ?? '')
@@ -588,6 +589,14 @@ function ProductsSection({ products, categories, sets, onRefresh }) {
             <option value="all">All inventory ({products.length})</option>
           </select>
         </label>
+        <label className="form-field admin-product-filter">
+          <span>Archive publication</span>
+          <select value={publicationFilter} onChange={(event) => setPublicationFilter(event.target.value)}>
+            <option value="all">All cards ({products.length})</option>
+            <option value="published">Posted to Archive ({products.filter((product) => String(product.raw?.status || '').trim().toLowerCase() === 'active').length})</option>
+            <option value="private">Not posted ({products.filter((product) => String(product.raw?.status || '').trim().toLowerCase() !== 'active').length})</option>
+          </select>
+        </label>
       </div>
       {error && <div className="error-notice"><ShieldAlert size={15} /><span>{error}</span></div>}
       {notice && <div className="success-notice"><Check size={15} /><span>{notice}</span></div>}
@@ -627,10 +636,14 @@ function ProductsSection({ products, categories, sets, onRefresh }) {
         </div>
       ) : <EmptyAdminState
         icon={Package}
-        heading={bulkFilter === 'bulk' ? 'No bulk cards found.' : 'No products found.'}
+        heading={publicationFilter === 'published' ? 'No cards posted to the Archive.' : publicationFilter === 'private' ? 'No unpublished cards found.' : bulkFilter === 'bulk' ? 'No bulk cards found.' : 'No products found.'}
         text={query
           ? 'Try another search or inventory view.'
-          : bulkFilter === 'bulk'
+          : publicationFilter === 'published'
+            ? 'Cards you post to the public Archive will appear here.'
+            : publicationFilter === 'private'
+              ? 'Cards that have not been posted to the public Archive will appear here.'
+              : bulkFilter === 'bulk'
             ? 'Use Add to bulk on an existing card, or select Add to bulk when creating new stock.'
             : bulkFilter === 'regular' && products.some((product) => product.raw?.is_bulk === true)
               ? 'There are no regular cards in this view. Switch to Bulk only or All inventory.'
