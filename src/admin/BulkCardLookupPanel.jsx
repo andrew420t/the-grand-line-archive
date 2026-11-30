@@ -540,7 +540,6 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
               ? compareBulkCardLookupFields(row.entered, row.catalogueDetails)
               : []
             const expandable = expandedRow === row.id
-            const rowCanApprove = canApprove(row)
             return (
               <article className={`bulk-card-lookup-row ${row.approved ? 'is-approved' : ''} ${row.imported ? 'is-imported' : ''}`} key={row.id}>
                 <div className="bulk-card-lookup-row__top">
