@@ -31,8 +31,13 @@ export function normalizeBulkCardNumber(value) {
 }
 
 function looksLikeHeader(line) {
-  const value = String(line || '').toLowerCase()
-  return /card[\s_-]*(number|no\.?|#)|\b(card_number|number|name|card name|set code|rarity|language)\b/.test(value)
+  const headers = String(line || '').split(',').map((value) => value.trim().toLowerCase())
+  const known = new Set([
+    'card number', 'card_number', 'card no', 'card no.', 'number', 'name',
+    'card name', 'card name / character', 'character', 'set code', 'set_code',
+    'rarity', 'language', 'price', 'price_gbp', 'quantity', 'stock_quantity',
+  ])
+  return headers.some((header) => known.has(header))
 }
 
 function normalizeInputRecord(record, index) {
@@ -134,7 +139,7 @@ export function findUniqueCatalogueMatch(matches = [], entered = {}) {
     const selected = items.filter((item) => normalizer(getter(item)) === normalizer(expected))
     return selected.length ? selected : items
   }
-  candidates = narrow(candidates, entered.language, (match) => match.language)
+  candidates = narrow(candidates, entered.language, (match) => match.language, normalizedLanguage)
   candidates = narrow(candidates, entered.set_code, (match) => match.setCode, normalizedSet)
   candidates = narrow(candidates, entered.variant_label, (match) => match.variantLabel || match.variant, normalizedVariant)
 
