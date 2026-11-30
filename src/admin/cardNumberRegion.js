@@ -264,11 +264,12 @@ export function calculateViewfinderCrop(frameRect, imageRect) {
     frameLeft + frameWidth > imageLeft + imageWidth + epsilon ||
     frameTop + frameHeight > imageTop + imageHeight + epsilon
   ) return null
-  const x = Math.max(0, (frameLeft - imageLeft) / imageWidth)
-  const y = Math.max(0, (frameTop - imageTop) / imageHeight)
-  const right = Math.min(1, (frameLeft + frameWidth - imageLeft) / imageWidth)
-  const bottom = Math.min(1, (frameTop + frameHeight - imageTop) / imageHeight)
-  const crop = { x, y, width: right - x, height: bottom - y }
+  const round = (value) => Math.round(value * 1e6) / 1e6
+  const x = round(Math.max(0, (frameLeft - imageLeft) / imageWidth))
+  const y = round(Math.max(0, (frameTop - imageTop) / imageHeight))
+  const right = round(Math.min(1, (frameLeft + frameWidth - imageLeft) / imageWidth))
+  const bottom = round(Math.min(1, (frameTop + frameHeight - imageTop) / imageHeight))
+  const crop = { x, y, width: round(right - x), height: round(bottom - y) }
   return validateManualCardCrop(crop, Math.round(imageWidth), Math.round(imageHeight), 'number-only')
     ? crop
     : null
