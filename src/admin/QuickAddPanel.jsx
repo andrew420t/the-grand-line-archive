@@ -140,7 +140,9 @@ export default function QuickAddPanel({
     setDuplicateMatches([])
     setError('')
     setSuccess('')
-    if (['card_number', 'set_code', 'language', 'variant_label'].includes(field)) setImageChoice('own')
+    // Do not change the selected image when editing card metadata. The
+    // catalogue SAMPLE reference remains selected unless the administrator
+    // explicitly chooses their own card photograph below.
   }
 
   const lookupCard = async () => {
