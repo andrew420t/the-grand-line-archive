@@ -124,12 +124,12 @@ function applyCatalogueMatch(row, match, sets) {
   }
   details.card_number = row.card_number
   if (!details.set_code) details.set_code = catalogueDetails.set_code || ''
-  if (!details.catalogue_reference_image_url) {
-    details.catalogue_reference_image_url = catalogueDetails.catalogue_reference_image_url || ''
-    details.catalogue_reference_image_source = catalogueDetails.catalogue_reference_image_source || ''
-  }
-  if (!details.catalogue_match_id) details.catalogue_match_id = catalogueDetails.catalogue_match_id || ''
-  if (!details.catalogue_printing_key) details.catalogue_printing_key = catalogueDetails.catalogue_printing_key || ''
+  // The reference image and exact-printing provenance always follow the
+  // currently selected candidate, including when the admin changes printings.
+  details.catalogue_reference_image_url = catalogueDetails.catalogue_reference_image_url || ''
+  details.catalogue_reference_image_source = catalogueDetails.catalogue_reference_image_source || ''
+  details.catalogue_match_id = catalogueDetails.catalogue_match_id || ''
+  details.catalogue_printing_key = catalogueDetails.catalogue_printing_key || ''
   const currentSet = row.setId
     ? sets.find((set) => String(set.id) === String(row.setId))
     : null
