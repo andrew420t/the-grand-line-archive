@@ -36,6 +36,7 @@ import { attachLibraryPhotoToProduct, ensurePhotoStorageReady, getProductImagePa
 import CardScanner from './CardScanner'
 import PhotoStudio from './PhotoStudio'
 import QuickAddPanel from './QuickAddPanel'
+import ArchivePublicationControl from './ArchivePublicationControl'
 import StockPhotographyPanel from './StockPhotographyPanel'
 import ImageLibraryPanel from './ImageLibraryPanel'
 import BulkImportPanel from './BulkImportPanel'
@@ -499,16 +500,12 @@ function ProductsSection({ products, categories, sets, user, onRefresh }) {
     }
   }
 
-  const toggleArchivePublication = async (product) => {
+  const toggleArchivePublication = async (product, willPublish) => {
     if (!supabase) {
       setError('Supabase is not configured.')
       return
     }
-    const currentStatus = String(product.raw?.status || '').trim().toLowerCase()
-    const willPublish = currentStatus !== 'active'
     const nextStatus = willPublish ? PRODUCT_STATUS.PUBLIC : PRODUCT_STATUS.PRIVATE
-    const actionLabel = willPublish ? 'post to the public Archive' : 'remove from the public Archive'
-    if (!window.confirm(`Are you sure you want to ${actionLabel}: "${product.name}"?`)) return
 
     setBusyId(String(product.id))
     setError('')
@@ -597,7 +594,18 @@ function ProductsSection({ products, categories, sets, user, onRefresh }) {
                 <label className="form-field inventory-input"><span>Quantity</span><input type="number" min="0" step="1" value={valueFor(product, 'stock') ?? raw.stock_quantity ?? 0} onChange={(event) => setChanges((current) => ({ ...current, [product.id]: { ...current[product.id], stock: event.target.value } }))} /></label>
                 <button className="button button--outline inventory-save" type="button" disabled={busyId === String(product.id)} onClick={() => saveInventory(product)}>{busyId === String(product.id) ? 'Saving…' : 'Update stock'}</button>
                 <div className="inventory-item__actions">
-                  <button className={String(raw.status || '').toLowerCase() === 'active' ? 'button button--outline' : 'button button--gold'} type="button" disabled={busyId === String(product.id)} onClick={() => toggleArchivePublication(product)}>{busyId === String(product.id) ? 'Saving…' : String(raw.status || '').toLowerCase() === 'active' ? 'Remove from Archive' : 'Post to Archive'}</button>
+                  <ArchivePublicationControl
+                    checked={String(raw.status || '').toLowerCase() === PRODUCT_STATUS.PUBLIC}
+                    onChange={(nextValue) => toggleArchivePublication(product, nextValue)}
+                    disabled={busyId === String(product.id)}
+                    label={String(raw.status || '').toLowerCase() === PRODUCT_STATUS.PUBLIC ? 'Posted to Archive' : 'Post to Archive'}
+                    description="Customers can see and buy this card while stock is available."
+                    confirmTitle={String(raw.status || '').toLowerCase() === PRODUCT_STATUS.PUBLIC ? 'Remove this card from the public Archive?' : 'Post this card to the public Archive?'}
+                    confirmDescription={String(raw.status || '').toLowerCase() === PRODUCT_STATUS.PUBLIC
+                      ? 'This card will be hidden from customers and kept in your private Inventory Book.'
+                      : 'This card will become visible to customers in the Archive and can be purchased while stock is available.'}
+                    confirmLabel={String(raw.status || '').toLowerCase() === PRODUCT_STATUS.PUBLIC ? 'Yes, make private' : 'Yes, post to Archive'}
+                  />
                   <button
                     className={raw.is_bulk === true ? 'button button--gold is-bulk-selected' : 'button button--outline'}
                     type="button"
@@ -869,6 +877,28 @@ function ProductEditModal({
 
   const renderField = (field) => {
     const value = values[field.key]
+    if (field.key === 'status') {
+      return (
+        <ArchivePublicationControl
+          key={field.key}
+          checked={String(value || '').toLowerCase() === PRODUCT_STATUS.PUBLIC}
+          onChange={(nextValue) => setValues((current) => ({
+            ...current,
+            status: nextValue ? PRODUCT_STATUS.PUBLIC : PRODUCT_STATUS.PRIVATE,
+          }))}
+          disabled={busy}
+          label="Post this card straight to the public Archive"
+          description="When saved, customers can see this card and buy it while stock is available."
+          confirmTitle={String(value || '').toLowerCase() === PRODUCT_STATUS.PUBLIC
+            ? 'Remove this card from the public Archive?'
+            : 'Post this card to the public Archive?'}
+          confirmDescription={String(value || '').toLowerCase() === PRODUCT_STATUS.PUBLIC
+            ? 'This card will be hidden from customers and kept in your private Inventory Book.'
+            : 'This card will be visible to customers in the Archive after you save these edits.'}
+          confirmLabel={String(value || '').toLowerCase() === PRODUCT_STATUS.PUBLIC ? 'Yes, make private' : 'Yes, post to Archive'}
+        />
+      )
+    }
     if (field.button) return null
     if (field.checkbox) {
       return (
