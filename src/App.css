@@ -7100,3 +7100,103 @@ h2 em {
     max-height: calc(100dvh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
 }
+
+
+/* Product editor: choose an image only after reviewing the catalogue details. */
+.product-edit-photo-choice {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  background: rgba(201, 168, 102, .045);
+  border: 1px solid rgba(201, 168, 102, .28);
+}
+.product-edit-photo-choice__heading h3 {
+  margin: 6px 0;
+  color: var(--cream);
+  font: 22px var(--serif);
+}
+.product-edit-photo-choice__heading p:last-child { margin: 0; }
+.product-edit-photo-choice__options {
+  display: grid;
+  gap: 9px;
+}
+.product-edit-photo-choice__sample {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  background: rgba(0,0,0,.22);
+  border: 1px solid var(--line);
+}
+.product-edit-photo-choice__sample img {
+  display: block;
+  width: 84px;
+  max-height: 124px;
+  object-fit: contain;
+  background: #080808;
+}
+.product-edit-photo-choice__sample span {
+  color: var(--gold-light);
+  font-size: 11px;
+}
+.product-edit-photo-choice__studio {
+  min-width: 0;
+}
+.product-edit-photo-choice__studio .photo-studio {
+  padding: 10px;
+}
+.product-edit-library-picker {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  background: rgba(0,0,0,.2);
+  border: 1px solid var(--line);
+}
+.product-edit-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 9px;
+  max-height: 320px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+.product-edit-library-photo {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 7px;
+  color: var(--muted);
+  background: #11110f;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  text-align: left;
+}
+.product-edit-library-photo.is-selected {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+  color: var(--gold-light);
+}
+.product-edit-library-photo img {
+  display: block;
+  width: 100%;
+  height: 132px;
+  object-fit: contain;
+  background: #080808;
+}
+.product-edit-library-photo span {
+  overflow: hidden;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .product-edit-photo-choice { padding: 11px; }
+  .product-edit-library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .product-edit-library-photo { padding: 5px; }
+  .product-edit-library-photo img { height: 112px; }
+  .product-edit-photo-choice__studio .photo-studio { padding: 8px; }
+}
