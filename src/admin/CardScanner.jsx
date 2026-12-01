@@ -517,7 +517,7 @@ export default function CardScanner({
                   width: '100%',
                   maxWidth: '560px',
                   margin: '16px auto',
-                  aspectRatio: '4 / 3',
+                  aspectRatio: frontPhoto?.numberCrop ? '5.7 / 1' : '4 / 3',
                   maxHeight: '420px',
                   overflow: 'hidden',
                   background: '#080807',
@@ -602,7 +602,7 @@ export default function CardScanner({
               <p className="scanner-manual-crop__note">{frontPhoto?.numberCrop
                 ? 'This image was captured using the camera card-number frame. Check that the complete number is inside the larger gold guide, then scan. You can still adjust zoom and position.'
                 : 'Tip: drag the photo up or down to bring the small printed number into the gold rectangle, then zoom until the full number is clear. The gold rectangle is the only area sent to number OCR.'}</p>
-              <button className="button button--quiet" type="button" disabled={scanning} onClick={() => { setNumberViewfinderZoom(5); setNumberViewfinderPan({ x: 0, y: 0 }) }}>Reset viewfinder</button>
+              <button className="button button--quiet" type="button" disabled={scanning} onClick={() => { setNumberViewfinderZoom(frontPhoto?.numberCrop ? 1 : 5); setNumberViewfinderPan({ x: 0, y: 0 }) }}>Reset viewfinder</button>
             </>
           ) : (
             <p className="scanner-manual-crop__required-note">Add a front photograph to use the number viewfinder.</p>
