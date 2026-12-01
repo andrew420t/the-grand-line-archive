@@ -115,3 +115,15 @@ test('exact official parallel artwork remains ahead of base fallback artwork', (
   const result = resolveCatalogueImage({ printing, index, printings: [printing, base], language: 'en', cardNumber: 'OP18-001' })
   assert.equal(result.imageUrl, '/_card-image/bandai/en/OP18-001_p1.png')
 })
+
+test('provides English and Japanese Bandai base-image fallbacks for EB04-005', () => {
+  const english = { key: 'eb04-en', card_key: 'law', site: 'en', image_url: '' }
+  const japanese = { key: 'eb04-jp', card_key: 'law', site: 'jp', image_url: '' }
+  const index = { locatorsByPrinting: new Map() }
+  const en = resolveCatalogueImage({ printing: english, index, printings: [english], language: 'en', cardNumber: 'EB04-005' })
+  const jp = resolveCatalogueImage({ printing: japanese, index, printings: [japanese], language: 'jp', cardNumber: 'EB04-005' })
+  assert.equal(en.imageUrl, '/_card-image/bandai/en/EB04-005.png')
+  assert.equal(en.fallbackImageUrl, 'https://en.onepiece-cardgame.com/images/cardlist/card/EB04-005.png')
+  assert.equal(jp.imageUrl, '/_card-image/bandai/jp/EB04-005.png')
+  assert.equal(jp.fallbackImageUrl, 'https://www.onepiece-cardgame.com/images/cardlist/card/EB04-005.png')
+})

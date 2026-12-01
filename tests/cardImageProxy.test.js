@@ -169,3 +169,10 @@ test('keeps upstream 429 rate limits temporary and exposes diagnostics', async (
   assert.equal(response.headers.get('x-card-image-error'), 'upstream-http-error')
   assert.equal(response.headers.get('cache-control'), 'no-store')
 })
+
+test('resolves English and Japanese EB04-005 images through the official proxy', () => {
+  const en = resolveCardImageTarget('https://archive.example/_card-image/bandai/en/EB04-005.png')
+  const jp = resolveCardImageTarget('https://archive.example/_card-image/bandai/jp/EB04-005.png')
+  assert.equal(en.url.toString(), 'https://en.onepiece-cardgame.com/images/cardlist/card/EB04-005.png')
+  assert.equal(jp.url.toString(), 'https://www.onepiece-cardgame.com/images/cardlist/card/EB04-005.png')
+})

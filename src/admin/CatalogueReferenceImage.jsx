@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getRememberedCardImageForPrinting } from './cardRecognitionMemory'
+import { getCatalogueImageFailureNextState } from './catalogueReferenceImageFallback'
 
 export default function CatalogueReferenceImage({ match, className = '' }) {
   const candidates = [...new Set([
@@ -9,7 +10,7 @@ export default function CatalogueReferenceImage({ match, className = '' }) {
   ].filter(Boolean))]
   const [imageIndex, setImageIndex] = useState(0)
   const [useMemory, setUseMemory] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [rememberedFailed, setRememberedFailed] = useState(false)
   const [rememberedUrl, setRememberedUrl] = useState('')
   const [memoryChecked, setMemoryChecked] = useState(false)
 
@@ -19,7 +20,7 @@ export default function CatalogueReferenceImage({ match, className = '' }) {
     setRememberedUrl('')
     setMemoryChecked(false)
     setImageIndex(0)
-    setFailed(false)
+    setRememberedFailed(false)
     setUseMemory(candidates.length === 0)
 
     if (!match?.id) {
@@ -46,7 +47,7 @@ export default function CatalogueReferenceImage({ match, className = '' }) {
   }, [match?.id, match?.imageUrl, match?.fallbackImageUrl, JSON.stringify(match?.imageUrls || [])])
 
   const currentCandidate = useMemory ? rememberedUrl : candidates[imageIndex]
-  if (currentCandidate && !failed) {
+  if (currentCandidate && (!useMemory || !rememberedFailed)) {
     return (
       <img
         className={className}
@@ -55,19 +56,16 @@ export default function CatalogueReferenceImage({ match, className = '' }) {
         loading="lazy"
         referrerPolicy="strict-origin-when-cross-origin"
         onError={() => {
-          if (!useMemory && imageIndex + 1 < candidates.length) {
-            setImageIndex((current) => current + 1)
-          } else if (!useMemory && rememberedUrl) {
-            setUseMemory(true)
-          } else {
-            setFailed(true)
-          }
+          const next = getCatalogueImageFailureNextState({ imageIndex, candidateCount: candidates.length, usingRemembered: useMemory })
+          if (next.rememberedFailed) setRememberedFailed(true)
+          else if (next.useMemory) setUseMemory(true)
+          else setImageIndex(next.imageIndex)
         }}
       />
     )
   }
 
-  if (!memoryChecked && !failed) {
+  if (useMemory && !memoryChecked) {
     return <div className={'catalogue-reference-empty ' + className} role="img" aria-label={'Checking saved reference image for ' + (match?.cardNumber || 'this card')}><span>Checking saved card images…</span><small>{match?.language || 'Card reference'}</small></div>
   }
 
