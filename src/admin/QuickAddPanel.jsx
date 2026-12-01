@@ -138,25 +138,26 @@ export default function QuickAddPanel({
   const [libraryPhotosLoading, setLibraryPhotosLoading] = useState(false)
   const [libraryPhotosLoaded, setLibraryPhotosLoaded] = useState(false)
   const [libraryPhotosError, setLibraryPhotosError] = useState('')
+  const libraryPhotosRequest = useRef(false)
   const [selectedLibraryPhotoPath, setSelectedLibraryPhotoPath] = useState('')
   const selectedLibraryPhoto = libraryPhotos.find((photo) => photo.path === selectedLibraryPhotoPath) || null
   useEffect(() => {
-    if (imageChoice !== 'library' || libraryPhotosLoaded || libraryPhotosLoading) return
-    let active = true
+    if (imageChoice !== 'library' || libraryPhotosLoaded || libraryPhotosRequest.current) return
+    libraryPhotosRequest.current = true
     setLibraryPhotosLoading(true)
     setLibraryPhotosError('')
     listLibraryPhotos(user?.id)
       .then((photosInLibrary) => {
-        if (!active) return
         setLibraryPhotos(photosInLibrary)
-        setLibraryPhotosLoaded(true)
         if (!photosInLibrary.length) setLibraryPhotosError('Your administrator image library is empty. Upload photographs in Admin → Image Library first.')
       })
       .catch((loadError) => {
-        if (active) setLibraryPhotosError(loadError.message || 'Could not load your saved image library.')
+        setLibraryPhotosError(loadError.message || 'Could not load your saved image library.')
       })
-      .finally(() => { if (active) { setLibraryPhotosLoading(false); setLibraryPhotosLoaded(true) } })
-    return () => { active = false }
+      .finally(() => {
+        setLibraryPhotosLoading(false)
+        setLibraryPhotosLoaded(true)
+      })
   }, [imageChoice, libraryPhotosLoaded, user?.id])
 
   const setField = (field, value) => {
