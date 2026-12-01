@@ -123,14 +123,14 @@ test('camera guide maps a CSS-zoomed video using its transformed DOM rectangle',
   }), { x: 857, y: 520, width: 207, height: 40 })
 })
 
-test('maps the live viewfinder crop to a higher-resolution native still image', () => {
+test('maps a 16:9 live viewfinder into the centred 16:9 area of a 4:3 native still image', () => {
   assert.deepEqual(mapCameraCropToCaptureSource(
-    { x: 320, y: 240, width: 1280, height: 240 },
+    { x: 320, y: 180, width: 1280, height: 180 },
     1600,
-    1200,
+    900,
     4032,
     3024,
-  ), { x: 806, y: 605, width: 3226, height: 605 })
+  ), { x: 806, y: 832, width: 3226, height: 454 })
 })
 
 test('rejects a live viewfinder crop outside the video source when mapping to a still', () => {
