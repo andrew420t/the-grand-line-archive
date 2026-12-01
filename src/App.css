@@ -130,6 +130,10 @@
   gap: 34px;
 }
 
+.captains-mobile-link {
+  display: none;
+}
+
 .nav-link,
 .header-actions button,
 .footer-links button {
@@ -1983,14 +1987,11 @@ h2 em {
   }
 
   .captains-button {
-    width: 44px;
-    height: 44px;
-    min-height: 44px;
-    padding: 0;
+    display: none;
   }
 
-  .captains-button span {
-    display: none;
+  .captains-mobile-link {
+    display: flex;
   }
 
   .header-actions .account-button {
@@ -1999,6 +2000,19 @@ h2 em {
     height: 44px;
     justify-content: center;
     padding: 0;
+    color: var(--gold-light);
+    background: #171613;
+    border: 1px solid rgba(201, 168, 102, 0.62);
+  }
+
+  .header-actions .account-button:hover {
+    background: rgba(201, 168, 102, 0.1);
+    border-color: var(--gold-light);
+  }
+
+  .account-button .wanted-avatar {
+    width: 29px;
+    height: 34px;
   }
 
   .account-button span,
