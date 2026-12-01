@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { findPrimaryCatalogueMatch } from './cardCatalogue'
 import { CARD_FIELDS } from './cardParser'
 import { attachLibraryPhotoToProduct, ensurePhotoStorageReady, getProductImagePaths, listLibraryPhotos, removeLocalPhotos, removeStoredPhotos, uploadProductPhotos } from './productStorage'
 import CardScanner from './CardScanner'
@@ -376,6 +377,67 @@ function Metric({ icon: Icon, label, value }) {
   return <article className="overview-metric"><span className="overview-metric__icon"><Icon size={17} /></span><span>{label}</span><strong>{value}</strong></article>
 }
 
+function InventoryProductImage({ product }) {
+  const raw = product.raw || {}
+  const [referenceImage, setReferenceImage] = useState(
+    raw.catalogue_reference_image_url || raw.reference_image_url || '',
+  )
+  const [stockImageFailed, setStockImageFailed] = useState(false)
+  const [referenceImageFailed, setReferenceImageFailed] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    setStockImageFailed(false)
+    setReferenceImageFailed(false)
+    setReferenceImage(raw.catalogue_reference_image_url || raw.reference_image_url || '')
+
+    if (!raw.card_number) return () => { active = false }
+
+    findPrimaryCatalogueMatch(raw.card_number, raw.language, {
+      printingKey: raw.catalogue_printing_key || raw.reference_printing_key || '',
+      matchId: raw.catalogue_match_id || raw.reference_match_id || '',
+      setCode: raw.set_code || product.setCode || '',
+      variantLabel: raw.variant_label || '',
+    })
+      .then((match) => {
+        if (active && match?.imageUrl) setReferenceImage(match.imageUrl)
+      })
+      .catch(() => {
+        // A saved reference URL remains usable if the catalogue lookup is unavailable.
+      })
+
+    return () => { active = false }
+  }, [
+    product.id,
+    product.setCode,
+    raw.card_number,
+    raw.language,
+    raw.catalogue_printing_key,
+    raw.reference_printing_key,
+    raw.catalogue_match_id,
+    raw.reference_match_id,
+    raw.set_code,
+    raw.variant_label,
+    raw.catalogue_reference_image_url,
+    raw.reference_image_url,
+  ])
+
+  const displayStockImage = product.image && !stockImageFailed
+  const displayReferenceImage = !displayStockImage && referenceImage && !referenceImageFailed
+
+  return (
+    <div className="inventory-item__photo">
+      {displayStockImage ? (
+        <img src={product.image} alt={product.name + ' stock photograph'} loading="lazy" onError={() => setStockImageFailed(true)} />
+      ) : displayReferenceImage ? (
+        <img src={referenceImage} alt={product.name + ' catalogue sample reference'} loading="lazy" referrerPolicy="no-referrer" onError={() => setReferenceImageFailed(true)} />
+      ) : (
+        <Image size={22} />
+      )}
+    </div>
+  )
+}
+
 function ProductsSection({ products, categories, sets, user, onRefresh }) {
   const [query, setQuery] = useState('')
   const [bulkFilter, setBulkFilter] = useState('regular')
@@ -588,7 +650,7 @@ function ProductsSection({ products, categories, sets, user, onRefresh }) {
             const raw = product.raw || {}
             return (
               <article className="inventory-item" key={product.id}>
-                <div className="inventory-item__photo">{product.image ? <img src={product.image} alt={product.name} /> : <Image size={22} />}</div>
+                <InventoryProductImage product={product} />
                 <div className="inventory-item__details"><p className="eyebrow">{product.setCode ? `${product.setCode} · ` : ''}{product.setName || product.category || 'CARD'}</p><h3>{product.name}</h3><span>{raw.card_number || 'Card number not recorded'} · {product.rarity || 'Rarity not recorded'}</span><span>{[raw.language, raw.variant_label].filter(Boolean).join(' · ') || 'Language / printing not recorded'}</span>{raw.catalogue_printing_key && <span className="admin-muted">Printing: {raw.catalogue_printing_key}</span>}<span className={String(raw.status || '').toLowerCase() === 'active' ? 'inventory-publication-status is-published' : 'inventory-publication-status'}>{String(raw.status || '').toLowerCase() === 'active' ? 'Published in Archive' : 'Private · Inventory only'}</span>{raw.is_bulk === true && <span className="inventory-bulk-badge">BULK INVENTORY</span>}</div>
                 <label className="form-field inventory-input"><span>GBP price</span><input type="number" min="0" step="0.01" value={valueFor(product, 'price') ?? raw.price ?? ''} onChange={(event) => setChanges((current) => ({ ...current, [product.id]: { ...current[product.id], price: event.target.value } }))} /></label>
                 <label className="form-field inventory-input"><span>Quantity</span><input type="number" min="0" step="1" value={valueFor(product, 'stock') ?? raw.stock_quantity ?? 0} onChange={(event) => setChanges((current) => ({ ...current, [product.id]: { ...current[product.id], stock: event.target.value } }))} /></label>
