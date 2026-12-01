@@ -69,17 +69,17 @@ test('hardware camera zoom is not applied twice when mapping the guide', () => {
   }), { x: 160, y: 480, width: 1280, height: 240 })
 })
 
-test('camera guide rejects a frame extending outside the visible image', () => {
+test('camera guide rejects a frame in the letterboxed area outside the video image', () => {
   assert.equal(calculateCameraFrameCrop({
     sourceWidth: 1600,
-    sourceHeight: 1200,
+    sourceHeight: 900,
     previewWidth: 400,
     previewHeight: 300,
     frameLeft: 0,
     frameTop: 0,
     frameWidth: 400,
-    frameHeight: 280,
-    zoom: 2,
+    frameHeight: 20,
+    zoom: 1,
     hardwareZoom: false,
   }), null)
 })
