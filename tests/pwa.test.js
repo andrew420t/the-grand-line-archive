@@ -25,6 +25,25 @@ test('HTML includes the native PNG iPhone Home Screen icon and safe-area metadat
   assert.match(html, /viewport-fit=cover/)
 })
 
+test('application shell respects iOS safe areas without breaking sticky navigation', async () => {
+  const css = await read('../src/App.css')
+  const shellStyles = css.match(/\.site-shell\s*\{([^}]*)\}/s)?.[1] || ''
+
+  assert.match(shellStyles, /overflow-x:\s*clip/)
+  assert.match(shellStyles, /padding-block:\s*env\(safe-area-inset-top\)\s+env\(safe-area-inset-bottom\)/)
+  assert.match(shellStyles, /padding-inline:\s*env\(safe-area-inset-left\)\s+env\(safe-area-inset-right\)/)
+  assert.match(css, /min-height:\s*100dvh/)
+  assert.match(css, /mobile-menu-button\s*\{[^}]*min-width:\s*44px/s)
+  assert.match(css, /header-actions \.account-button\s*\{[^}]*min-width:\s*44px/s)
+  assert.match(css, /html \.site-shell input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\),\s*html \.site-shell select,\s*html \.site-shell textarea\s*\{\s*font-size:\s*16px/s)
+  assert.match(css, /\.order-confirmation-backdrop\s*\{[^}]*safe-area-inset-top/s)
+  assert.match(css, /\.order-confirmation\s*\{[^}]*100dvh/s)
+  assert.match(css, /\.site-shell \.product-edit-backdrop\s*\{[^}]*safe-area-inset-top/s)
+  assert.match(css, /\.site-shell \.product-edit-backdrop \.product-edit-modal\s*\{[^}]*100dvh/s)
+  assert.match(css, /\.site-shell \.scanner-match-confirmation__backdrop\s*\{[^}]*safe-area-inset-top/s)
+  assert.match(css, /\.site-shell \.scanner-match-confirmation\s*\{[^}]*100dvh/s)
+})
+
 test('Apple touch icon is a valid 180px PNG rather than an SVG fallback', async () => {
   const icon = await readFile(new URL('../public/apple-touch-icon.png', import.meta.url))
   assert.equal(icon.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
