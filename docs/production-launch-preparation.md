@@ -152,11 +152,12 @@ This is a strong SQL/schema and function-behaviour rehearsal, but it is not a pr
 
 ## Latest verification (1 December 2026)
 
-- PR head `4d1e280c37ac33fbd939eeacff9af3aabcc1251d`.
-- GitHub Actions `Verify application` run #1340 completed successfully: 332 tests passed, 0 failed; lint completed with 20 warnings and 0 errors; production Vite build completed successfully.
-- GitHub Actions `Cloudflare Isolated Preview` run #34 completed successfully as an isolated demo build. The preview Worker configuration/deploy steps were skipped because dedicated preview deployment credentials were not available; this is not evidence of a live preview deployment.
-- Production Supabase remains unchanged.
-- The migration has not been executed against Production or Testing. It still needs a safe schema-level validation before it can be called migration-ready.
+- Current PR head: `6d0c6b76c81b0d55b8819bb5f82fda7fa66bd225`.
+- GitHub Actions `Verify application` run #1344 completed successfully. Dependency installation, automated tests, lint, and the production Vite build all completed successfully.
+- GitHub Actions `Cloudflare Isolated Preview` run #38 completed successfully for the isolated demo preview build. The dedicated preview Worker configuration and deployment steps were skipped because preview deployment credentials were unavailable; this is not evidence of a live Preview Worker deployment.
+- The GitHub `Workers Builds: the-grand-line-archive` check also completed successfully on this PR head.
+- A post-correction rollback-only SQL run was executed against the Testing project's existing schema. The migration completed without SQL errors and the transaction was explicitly rolled back. A follow-up read confirmed Testing still had 1 order, 1 order item, and 0 order messages. This validates execution against the current Testing schema only; it does not replace the exact legacy-Production-schema clone rehearsal.
+- Production Supabase remains unchanged. No Production migration, Edge Function deployment, or Cloudflare Production deployment has been performed.
 
 ## Independent Production migration review (1 December 2026)
 
@@ -164,7 +165,7 @@ A read-only review of the live Production catalog found that the proposed migrat
 
 The migration has therefore been corrected in the PR branch to leave the separate legacy `messages` subsystem unchanged. The live Production `orders` and `order_items` tables have nullable legacy `card_id` and the expected legacy columns; the inspected `products` table contains the fields required by the checkout RPC, and `profiles.display_name` exists. Production's existing `is_admin()` and `handle_new_user()` definitions were also inspected read-only.
 
-This correction is limited to removing unsupported policy alterations; it does not apply the migration or change Production. A fresh end-to-end rehearsal against a clone reflecting the exact live Production schema and a fresh CI run are still required before the migration can be considered ready for approval.
+This correction is limited to removing unsupported policy alterations; it does not apply the migration or change Production. The fresh CI run and rollback-only current-Testing-schema execution are now complete (see Latest verification). The earlier legacy-schema clone rehearsal predates this correction and is not being represented as a post-correction rehearsal. Before the migration can be considered ready for approval, repeat the end-to-end legacy-schema clone rehearsal using the corrected SQL and verify all runtime assertions.
 
 ## Explicit approval gates
 
