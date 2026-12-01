@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getCatalogueImageFailureNextState } from '../src/admin/CatalogueReferenceImage.jsx'
+import { getCatalogueImageFailureNextState } from '../src/admin/catalogueReferenceImageFallback.js'
 
 test('tries each catalogue image candidate before saved-image fallback', () => {
   assert.deepEqual(
