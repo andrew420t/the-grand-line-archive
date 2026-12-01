@@ -1,4 +1,16 @@
 const normalizeCardNumber = (value) => String(value || '').toUpperCase().replace(/\s+/g, '').replace(/_/g, '-').replace(/-+/g, '-')
+
+/**
+ * Saved catalogue corrections are an optional Testing/production enhancement.
+ * Their absence must never prevent read-only browsing of the public catalogue.
+ */
+export function isMissingCatalogueOverridesTable(error) {
+  const code = String(error?.code || '')
+  const message = String(error?.message || '')
+  return code === '42P01'
+    || code === 'PGRST205'
+    || /could not find the table ['"]?public\.card_catalogue_overrides['"]? in the schema cache/i.test(message)
+}
 const normalizeSetCode = (value) => String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 
 function languageLabel(languageCode) {

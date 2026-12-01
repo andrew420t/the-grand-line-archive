@@ -8,7 +8,7 @@ import { selectPrimaryCatalogueMatch } from './cataloguePrimaryMatch.js'
 import { SUPPLEMENTAL_SAMPLE_CARDS, getSupplementalSampleMatches } from './catalogueSupplementalSamples.js'
 import { OP18_OFFICIAL_PRINTINGS, OP18_BASE_CARD_NUMBERS, getOp18SupplementalMatches } from './op18OfficialCatalogue.js'
 import { EB05_OFFICIAL_PRINTINGS, EB05_BASE_CARD_NUMBERS, getEb05SupplementalMatches } from './eb05OfficialCatalogue.js'
-import { applyCatalogueImageCorrections } from './catalogueImageCorrections.js'
+import { applyCatalogueImageCorrections, isMissingCatalogueOverridesTable } from './catalogueImageCorrections.js'
 
 const DATA_ROOT = 'https://raw.githubusercontent.com/hotavocado/koala-kollect-data/main/data'
 const MANIFEST_URL = 'https://raw.githubusercontent.com/hotavocado/koala-kollect-data/main/manifest.json'
@@ -696,6 +696,13 @@ async function getCatalogueImageCorrections() {
       .from('card_catalogue_overrides')
       .select('card_number,language,set_code,variant_label,printing_key,details,source')
       .then(({ data, error }) => {
+        if (error && isMissingCatalogueOverridesTable(error)) {
+          // Browsing the upstream catalogue is independent of optional saved
+          // admin corrections. Treat a missing table as no corrections rather
+          // than failing the entire Sample Library gallery.
+          imageCorrectionsLoadedAt = Date.now()
+          return []
+        }
         if (error) throw error
         imageCorrectionsLoadedAt = Date.now()
         return data || []
