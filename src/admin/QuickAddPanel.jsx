@@ -107,7 +107,7 @@ export default function QuickAddPanel({
   const [imageChoice, setImageChoice] = useState(() => (
     scanFields?.catalogue_reference_image_url?.value || scanFields?.reference_image_url?.value ? 'sample' : 'own'
   ))
-  const showOwnPhotoUpload = imageChoice === 'own'
+  const showOwnPhotoUpload = imageChoice === 'own' || (imageChoice === 'sample' && photos.length > 0)
   const [bulkCategoryReady, setBulkCategoryReady] = useState(false)
   useEffect(() => {
     let active = true
