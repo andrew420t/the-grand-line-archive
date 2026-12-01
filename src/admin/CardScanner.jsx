@@ -24,9 +24,16 @@ export default function CardScanner({
   setRawText,
   onContinue,
   disableRecognitionMemory = false,
+  scanMode: controlledScanMode,
+  onScanModeChange,
 }) {
   const [recognitionLanguage, setRecognitionLanguage] = useState('eng')
-  const [scanMode, setScanMode] = useState('full-card')
+  const [internalScanMode, setInternalScanMode] = useState('full-card')
+  const scanMode = controlledScanMode ?? internalScanMode
+  const setScanMode = (mode) => {
+    if (onScanModeChange) onScanModeChange(mode)
+    else setInternalScanMode(mode)
+  }
   const [scanning, setScanning] = useState(false)
   const [progress, setProgress] = useState(0)
   const [status, setStatus] = useState('')
@@ -85,7 +92,7 @@ export default function CardScanner({
     setManualCropConfirmed(false)
     setManualCropConfirmedForFile(null)
     setManualCropSelectionMade(false)
-    setNumberViewfinderZoom(5)
+    setNumberViewfinderZoom(frontPhoto?.numberCrop ? 1 : 5)
     setNumberViewfinderPan({ x: 0, y: 0 })
   }, [frontPhoto?.file, scanMode])
 
@@ -552,10 +559,10 @@ export default function CardScanner({
                   style={{
                     position: 'absolute',
                     zIndex: 3,
-                    left: '32%',
-                    top: '41%',
-                    width: '36%',
-                    height: '18%',
+                    left: frontPhoto?.numberCrop ? '5%' : '32%',
+                    top: frontPhoto?.numberCrop ? '10%' : '41%',
+                    width: frontPhoto?.numberCrop ? '90%' : '36%',
+                    height: frontPhoto?.numberCrop ? '80%' : '18%',
                     boxSizing: 'border-box',
                     border: '3px solid #d9b66f',
                     borderRadius: '5px',
@@ -592,7 +599,9 @@ export default function CardScanner({
                   style={{ width: '100%', accentColor: '#d9b66f' }}
                 />
               </label>
-              <p className="scanner-manual-crop__note">Tip: drag the photo up or down to bring the small printed number into the gold rectangle, then zoom until the full number is clear. The gold rectangle is the only area sent to number OCR.</p>
+              <p className="scanner-manual-crop__note">{frontPhoto?.numberCrop
+                ? 'This image was captured using the camera card-number frame. Check that the complete number is inside the larger gold guide, then scan. You can still adjust zoom and position.'
+                : 'Tip: drag the photo up or down to bring the small printed number into the gold rectangle, then zoom until the full number is clear. The gold rectangle is the only area sent to number OCR.'}</p>
               <button className="button button--quiet" type="button" disabled={scanning} onClick={() => { setNumberViewfinderZoom(5); setNumberViewfinderPan({ x: 0, y: 0 }) }}>Reset viewfinder</button>
             </>
           ) : (
