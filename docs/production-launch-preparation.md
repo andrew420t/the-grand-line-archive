@@ -1,0 +1,137 @@
+# Production launch preparation — 1 December 2026
+
+## Scope and safety
+
+This is a preparation document only. It does not authorise or perform any Production database writes, migrations, Auth changes, Storage changes, Cloudflare setting changes, or deployments.
+
+- Repository: `andrew420t/the-grand-line-archive`
+- Source branch: `master`
+- Source commit audited: `f40031455fcead3793a87c95013b8fb4dd3ea9df`
+- Confirmed Production Supabase project: `aknokkfeufkfsggdfsyi`
+- Testing Supabase project: `ehzqsnfkmwphyllhaqhe`
+- Production must never use Testing credentials; Preview must never use Production credentials.
+- PR #37 and PR #38 remain untouched.
+
+## Read-only Production findings
+
+Production project is `ACTIVE_HEALTHY`, region `eu-west-1`, PostgreSQL 17.12.
+
+The existing Production data/schema is not empty. Current table metadata reports:
+- `products`: 32 rows
+- `sets`: 23 rows
+- `categories`: 5 rows
+- `profiles`: 2 rows
+- `product_images`: 12 rows
+- `site_settings`: 1 row
+- Storage bucket `product-card-images`: public, 10 MiB limit, JPEG only
+- `storage.objects`: 29 rows
+
+Existing Production tables include `cards`, `products`, `orders`, `order_items`, `messages`, `profiles`, `product_images`, `site_settings`, `support_conversations`, `support_messages`, `account_recovery_requests`, and `order_archives`.
+
+Existing Production order schema is older:
+- `orders`: `id,user_id,total,status,shipping_address,created_at`
+- `order_items`: `id,order_id,card_id,quantity,price_at_purchase`
+
+Existing Production functions include:
+- `is_admin()`
+- `get_or_create_support_conversation(uuid,uuid,text)`
+- `send_support_message(uuid,text)`
+- `mark_support_conversation_read(uuid)`
+- `submit_account_email_recovery(text,text,text)`
+- `handle_new_user()`
+
+Production does not currently expose the newer `create_order_atomic(jsonb)`, `update_order_status_atomic(uuid,text)`, or `send_order_message(uuid,text)` functions.
+
+Production has 3 recorded migrations; Testing has 16. There are migration-version differences and some similarly named migrations have different versions. **Do not replay Testing migration history wholesale or mark Testing versions as applied in Production.** Compare actual schema and migration content individually.
+
+## Proposed targeted database work
+
+The reviewed source migration is copied without execution to:
+`supabase/production-review/20261201_order_flow_compatibility.sql`
+
+It is based on the existing reviewed additive migration:
+`supabase/review-only/order-confirmation-messaging-email.sql`
+
+It proposes to:
+1. Add compatibility columns to `orders` while retaining legacy columns.
+2. Backfill `total_amount` from legacy `total` where appropriate.
+3. Add `product_id` and `unit_price` to `order_items`, retaining legacy `card_id` and `price_at_purchase`.
+4. Add the product foreign key and useful indexes.
+5. Create `order_messages` with RLS and restricted access.
+6. Add sender-authorized `send_order_message` RPC.
+7. Add atomic checkout and order-status RPCs with server-side price/stock checks.
+8. Restrict direct client writes to orders and order items.
+
+### Required preflight before approval
+
+The proposed SQL must not be applied until all of the following are reviewed against Production:
+- Full column definitions, defaults, constraints, triggers and RLS policies for `orders` and `order_items`.
+- Existing policies/grants on `products`, `profiles`, `orders` and `order_items`.
+- Existing `is_admin()` implementation and EXECUTE grants.
+- Any existing order rows and line items; validate backfill behavior without changing them.
+- Verify no existing `order_messages` table or function with conflicting definition.
+- Verify the `products` columns used by checkout (`id,name,price,stock_quantity,status,updated_at`) and profile `display_name`.
+- Confirm transaction/rollback behavior and review all grants/revokes.
+- Obtain a verified restorable Production backup before any write operation.
+
+No order, product, customer, profile, image, or storage data should be deleted or replaced.
+
+## Other database and service gaps
+
+The current application contains `supabase/functions/notify-new-order/index.ts`. The Production Supabase Edge Functions listing returned no deployed functions. The notification function therefore needs a separate deployment/configuration review.
+
+The function requires the following Edge Function secrets:
+- `RESEND_API_KEY`
+- `ORDER_EMAIL_FROM`
+
+Do not put these values in GitHub, source code, client-side Vite variables, or chat. The email sender/domain must be verified with the email provider before live sending is enabled. Confirm the application invokes the function and that the function's database query fields match the final order schema.
+
+Existing account/support tables and their RPCs are already present in Production; do not recreate them blindly. The existing Production `product-card-images` bucket is already configured. Do not create a duplicate bucket or change its visibility/limits without a separate review.
+
+## Cloudflare / application deployment
+
+Current repository configuration:
+- `wrangler.jsonc` defines Worker `the-grand-line-archive`, with static assets in `./dist` and the card-image proxy worker.
+- `.github/workflows/cloudflare-preview.yml` deploys only isolated PR preview Workers and only when dedicated preview credentials exist.
+- No confirmed Production deploy workflow was found in the repository.
+- `vite.config.js` selects `VITE_PREVIEW_*` for preview builds and `VITE_*` for non-preview builds.
+- `src/lib/buildEnvironment.js` uses branch metadata and fails closed for CI builds with unknown branch metadata.
+
+Before launch, inspect Cloudflare account settings directly:
+1. Confirm the production Worker and custom domain/route.
+2. Confirm the Production Git branch is `master`.
+3. Confirm Production build command is `npm ci && npm run build` (or Cloudflare's equivalent configured build/install fields).
+4. Confirm Production-only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` point to `aknokkfeufkfsggdfsyi`.
+5. Confirm preview build variables use only `VITE_PREVIEW_SUPABASE_URL` and `VITE_PREVIEW_SUPABASE_ANON_KEY` pointing to `ehzqsnfkmwphyllhaqhe`.
+6. Never reuse preview credentials as Production credentials or vice versa.
+7. Review Worker bindings, compatibility date, SPA fallback and `/_card-image/*` routing.
+8. Keep a known-good deployment available for rollback.
+
+The current assistant connection cannot read Cloudflare account settings or verify the live domain/zone. The owner will need to provide dashboard access through an approved connection or perform any required login/verification prompts.
+
+## Production launch acceptance checklist
+
+- [ ] Production backup completed and restore path verified.
+- [ ] Production migration preflight reviewed.
+- [ ] Migration SQL reviewed and explicitly approved.
+- [ ] Production migration applied only after approval.
+- [ ] Post-migration schema, functions, grants and RLS rechecked.
+- [ ] Production Edge Function deployed and secrets configured securely.
+- [ ] Email sender/domain verified; test email confirmed.
+- [ ] Cloudflare Production Worker/domain/build settings verified.
+- [ ] Production build succeeds with Production Supabase variables only.
+- [ ] Smoke tests: public catalogue, card images, login, registration, profile/avatar, admin login, inventory, cart, checkout, stock reservation, order history, order messages, support inbox, local pickup and order email.
+- [ ] No shipping checkout is enabled; pickup remains local pickup only.
+- [ ] Rollback plan and post-launch monitoring confirmed.
+
+## Explicit approval gates
+
+This preparation does not authorise:
+- Running the SQL file against Production.
+- Any SQL migration, DDL/DML, table/policy/function/grant changes.
+- Auth user or settings changes.
+- Storage object/bucket changes.
+- Edge Function deployment or secret changes.
+- Cloudflare configuration changes or Production deployment.
+
+Each of those requires a separate, explicit approval after the exact action and impact are shown to the owner.
