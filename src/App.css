@@ -2015,7 +2015,8 @@ h2 em {
     height: 34px;
   }
 
-  .account-button span,
+  /* Hide only the text label. WantedPosterAvatar is also a span and must stay visible. */
+  .account-button > span:not(.wanted-avatar),
   .basket-label {
     display: none;
   }
