@@ -7,14 +7,13 @@ import {
   listLibraryPhotos,
   uploadProductPhotos,
 } from './productStorage'
-import { buildNewProductPayload, buildQuickAddFieldUpdate, classifyPrintingDuplicate, EXTENDED_CARD_COLUMNS, resolveSetIdForCode } from './productSchema'
+import { buildNewProductPayload, buildQuickAddFieldUpdate, classifyPrintingDuplicate, EXTENDED_CARD_COLUMNS, PRODUCT_STATUS, resolveSetIdForCode } from './productSchema'
 import { supabase } from '../lib/supabase'
 import { findCatalogueSearchMatches, catalogueMatchToForm, saveCatalogueOverride } from './cardCatalogue'
 import CatalogueMatchCard from './CatalogueMatchCard'
 import CatalogueLanguageButtons from './CatalogueLanguageButtons'
 import PhotoStudio from './PhotoStudio'
 import ArchivePublicationControl from './ArchivePublicationControl'
-import { PRODUCT_STATUS } from './productSchema'
 
 const initialProduct = () => ({
   name: '',
