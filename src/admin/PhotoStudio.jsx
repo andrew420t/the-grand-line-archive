@@ -90,6 +90,7 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
   const numberFrameRef = useRef(null)
   const cameraTrackRef = useRef(null)
   const inputRef = useRef(null)
+  const nativeCaptureInputRef = useRef(null)
   const cropPreviewRef = useRef(null)
   const cropDragRef = useRef(null)
   const captureLock = useRef(false)
@@ -250,6 +251,20 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
     setCameraError(skippedMessages.join(' '))
   }
 
+  const captureNativeCameraPhoto = (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !file.type.startsWith('image/')) return
+    // iOS Safari does not expose the ImageCapture still-photo API on many
+    // versions. This optional native camera path lets iPhone Camera handle
+    // focus and full-resolution capture, then returns the image to the scanner.
+    addFiles([file], { roleOverride: 'front', replaceRole: 'front' })
+    setCameraActive(false)
+    onNumberScannerRequested()
+    setLastCaptureInfo(`${file.name} · ${Math.round(file.size / 1024)} KB · native iPhone camera photo`)
+    setNotice('Full-quality camera photo ready. Line up the number in the number-only viewfinder.')
+  }
+
   const capturePhoto = async () => {
     const video = videoRef.current
     if (captureLock.current) return
@@ -321,7 +336,7 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
             ? resolve(captured)
             : reject(new Error('The camera image could not be captured.')),
           'image/jpeg',
-          0.94,
+          cameraMode === 'number' ? 0.98 : 0.94,
         )
       })
       const file = new File([blob], `card-${selectedRole}-${Date.now()}.jpg`, {
@@ -504,6 +519,16 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
               ? <span className="camera-number-frame" ref={numberFrameRef} aria-hidden="true" />
               : <span className="camera-frame" aria-hidden="true" />}
           </div>
+          {cameraMode === 'number' && (
+            <input
+              ref={nativeCaptureInputRef}
+              className="sr-only"
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={captureNativeCameraPhoto}
+            />
+          )}
           <div className="camera-controls">
             <span>
               {cameraMode === 'number' ? 'Card-number camera · keep the full OP/EB-XXX number inside the gold rectangle' : 'Live camera preview'}
@@ -572,8 +597,13 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
               >
                 Switch camera
               </button>
-              <button className="button button--gold" type="button" disabled={isCapturing} onClick={capturePhoto}>
-                <Camera size={15} /> {isCapturing ? 'Capturing…' : cameraMode === 'number' ? 'Capture card number' : 'Capture photograph'}
+              {cameraMode === 'number' && (
+                <button className="button button--outline" type="button" onClick={() => nativeCaptureInputRef.current?.click()}>
+                  <Camera size={15} /> Use iPhone camera (full quality)
+                </button>
+              )}
+              <button className="button button--gold" type="button" disabled={isCapturing || !cameraDiagnostics} onClick={capturePhoto}>
+                <Camera size={15} /> {isCapturing ? 'Capturing…' : !cameraDiagnostics ? 'Preparing camera…' : cameraMode === 'number' ? 'Capture card number' : 'Capture photograph'}
               </button>
             </div>
           </div>
