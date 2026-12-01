@@ -382,10 +382,8 @@ ALTER POLICY "Customers view own order items" ON public.order_items
         AND o.user_id = (SELECT auth.uid())
     )
   );
-ALTER POLICY "Users can send messages" ON public.messages
-  WITH CHECK ((SELECT auth.uid()) = user_id);
-ALTER POLICY "Users can view their own messages" ON public.messages
-  USING ((SELECT auth.uid()) = user_id);
+-- Production's legacy public.messages table has no matching policies.
+-- Leave that separate messaging subsystem unchanged in this order migration.
 ALTER POLICY "Users view own profile" ON public.profiles
   USING ((SELECT auth.uid()) = id);
 ALTER POLICY "Users update own profile" ON public.profiles
