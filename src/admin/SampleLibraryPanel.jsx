@@ -66,11 +66,11 @@ export default function SampleLibraryPanel({ onUsePrinting }) {
 
   const changeFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }))
   const clearFilters = () => setFilters(ALL_FILTERS)
-  const filterSelect = (label, key, values) => (
+  const filterSelect = (label, key, values, allLabel) => (
     <label className="form-field sample-library__filter" key={key}>
       <span>{label}</span>
       <select value={filters[key]} onChange={(event) => changeFilter(key, event.target.value)}>
-        <option value="all">All {label.toLowerCase()}</option>
+        <option value="all">{allLabel}</option>
         {(values || []).map((option) => (
           <option key={option.value} value={option.value}>{option.label}</option>
         ))}
@@ -100,11 +100,11 @@ export default function SampleLibraryPanel({ onUsePrinting }) {
           </div>
         </div>
         <div className="sample-library__filter-grid">
-          {filterSelect('Set', 'set', options.sets)}
-          {filterSelect('Colour', 'color', options.colors)}
-          {filterSelect('Rarity', 'rarity', options.rarities)}
-          {filterSelect('Card type', 'cardType', options.cardTypes)}
-          {filterSelect('Language', 'language', options.languages)}
+          {filterSelect('Set', 'set', options.sets, 'All sets')}
+          {filterSelect('Colour', 'color', options.colors, 'All colours')}
+          {filterSelect('Rarity', 'rarity', options.rarities, 'All rarities')}
+          {filterSelect('Card type', 'cardType', options.cardTypes, 'All card types')}
+          {filterSelect('Language', 'language', options.languages, 'All languages')}
           <label className="form-field sample-library__filter">
             <span>Sort</span>
             <select value={filters.sortBy} onChange={(event) => changeFilter('sortBy', event.target.value)}>
