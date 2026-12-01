@@ -157,7 +157,7 @@ export default function QuickAddPanel({
       })
       .finally(() => { if (active) { setLibraryPhotosLoading(false); setLibraryPhotosLoaded(true) } })
     return () => { active = false }
-  }, [imageChoice, libraryPhotosLoaded, libraryPhotosLoading, user?.id])
+  }, [imageChoice, libraryPhotosLoaded, user?.id])
 
   const setField = (field, value) => {
     setForm((current) => buildQuickAddFieldUpdate(current, field, value, sets))
