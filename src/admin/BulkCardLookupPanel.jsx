@@ -14,7 +14,6 @@ import {
 import {
   buildNewProductPayload,
   EXTENDED_CARD_COLUMNS,
-  PRODUCT_STATUS,
   resolveSetIdForCode,
 } from './productSchema'
 import { isBulkImportDuplicate } from './bulkImportCsv'
@@ -451,8 +450,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
           catalogue_reference_image_url: details.catalogue_reference_image_url || '',
           catalogue_reference_image_source: details.catalogue_reference_image_source || '',
         }
-        const payload = buildNewProductPayload(form, selectedSet, true)
-        payload.status = publishImported ? PRODUCT_STATUS.PUBLIC : PRODUCT_STATUS.PRIVATE
+        const payload = buildNewProductPayload(form, selectedSet, true, publishImported)
         const insert = await supabase.from('products').insert(payload)
         if (insert.error) {
           importReport.failures.push({ cardNumber: row.card_number, error: insert.error.message })
