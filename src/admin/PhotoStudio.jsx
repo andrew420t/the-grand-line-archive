@@ -42,7 +42,7 @@ async function rotatePhotoFile(file, rotation) {
     'image/jpeg',
     0.96,
   ))
-  return new File([blob], file.name.replace(/\\.[^.]+$/, '') + '-rotated.jpg', { type: 'image/jpeg' })
+  return new File([blob], file.name.replace(/\.[^.]+$/, '') + '-rotated.jpg', { type: 'image/jpeg' })
 }
 
 function getNumberFrameCrop(video, preview, frame, zoom, hardwareZoom) {
@@ -159,7 +159,8 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
     if (!fileList.length) return
     const imageFiles = [...fileList].filter((file) => file.type.startsWith('image/'))
     const rejectedCount = fileList.length - imageFiles.length
-    const remaining = Math.max(0, 12 - photos.length)
+    const replacedCount = options.replaceRole ? photos.filter((photo) => photo.role === options.replaceRole).length : 0
+    const remaining = Math.max(0, 12 - (photos.length - replacedCount))
     const accepted = imageFiles.slice(0, remaining)
     const overflowCount = imageFiles.length - accepted.length
     if (!accepted.length) {
@@ -266,6 +267,7 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
   }
 
   const removePhoto = (photo) => {
+    if (cropEditor?.photoId === photo.id) closeCropEditor()
     URL.revokeObjectURL(photo.previewUrl)
     onPhotosChange((current) => current.filter((entry) => entry.id !== photo.id))
   }
@@ -363,7 +365,7 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
       'image/jpeg',
       0.96,
     ))
-    const file = new File([blob], cropEditor.file.name.replace(/\\.[^.]+$/, '') + '-crop.jpg', { type: 'image/jpeg' })
+    const file = new File([blob], cropEditor.file.name.replace(/\.[^.]+$/, '') + '-crop.jpg', { type: 'image/jpeg' })
     const previewUrl = URL.createObjectURL(file)
     const oldPhoto = photos.find((photo) => photo.id === cropEditor.photoId)
     if (oldPhoto?.previewUrl) URL.revokeObjectURL(oldPhoto.previewUrl)
