@@ -65,13 +65,13 @@ It proposes to:
 ### Required preflight before approval
 
 The proposed SQL must not be applied until all of the following are reviewed against Production:
-- Full column definitions, defaults, constraints, triggers and RLS policies for `orders` and `order_items`.
-- Existing policies/grants on `products`, `profiles`, `orders` and `order_items`.
-- Existing `is_admin()` implementation and EXECUTE grants.
-- Any existing order rows and line items; validate backfill behavior without changing them.
-- Verify no existing `order_messages` table or function with conflicting definition.
-- Verify the `products` columns used by checkout (`id,name,price,stock_quantity,status,updated_at`) and profile `display_name`.
-- Confirm transaction/rollback behavior and review all grants/revokes.
+- [x] Full column definitions, defaults, constraints, triggers and RLS policies for `orders` and `order_items`.
+- [x] Existing policies/grants on `products`, `profiles`, `orders` and `order_items`.
+- [x] Existing `is_admin()` implementation and EXECUTE grants.
+- [x] Existing order rows and line items reviewed read-only; Production currently has 0 orders and 0 order items.
+- [x] Verified no existing `order_messages` table or conflicting order-message RPC.
+- [x] Verified the `products` columns used by checkout (`id,name,price,stock_quantity,status,updated_at`) and profile `display_name`.
+- [x] Confirmed rollback-only rehearsal and reviewed proposed grants/revokes.
 - The owner has explicitly approved proceeding despite no available Production backup. Record this as a material operational risk; keep the proposed migration additive, avoid destructive operations, and do not claim a tested restore path.
 
 No order, product, customer, profile, image, or storage data should be deleted or replaced.
@@ -82,7 +82,7 @@ The current application calls `create_order_atomic({ p_items })` for checkout, `
 
 The proposed order migration's broad revocation of direct `orders`/`order_items` writes is consistent with the inspected current `src/App.jsx` checkout/status call paths, which use RPCs, and the inspected order-history path is read-only. This must be rechecked if application code changes before merge. Order archive writes use the separate `order_archives` table and are not revoked by this migration.
 
-The order conversation component currently contains an undefined `isAdmin` reference in its composer placeholder. This is an application runtime defect and must be fixed before the order messaging UI is considered launch-ready.
+The undefined `isAdmin` reference in the order conversation composer was fixed in this PR branch. The corrected component now uses a neutral pickup-message placeholder and does not reference an undefined variable.
 
 ## Other database and service gaps
 
@@ -172,6 +172,12 @@ The full test transaction was rolled back. A follow-up query confirmed the tempo
 ### Remaining validation
 
 These rehearsals provide strong SQL/schema and core RPC-behaviour evidence against a clone of the inspected Production column, constraint and policy shapes. They are not a byte-for-byte clone of every Production extension, role membership, default privilege, or external dependency. They do not test browser checkout, live email delivery, the deployed Edge Function, or Cloudflare Production settings. Those operational checks remain outstanding and require their separate approval/access gates. Production remains unmodified.
+
+### Additional read-only security review
+
+Supabase security checks on Production report existing warnings for public/authenticated execution of several `SECURITY DEFINER` functions and disabled leaked-password protection. The order migration specifically removes inherited PUBLIC/anon execution from `is_admin()` while retaining authenticated execution required by existing RLS policies. It deliberately leaves the pre-existing `handle_new_user()` ACL unchanged because Production has an existing `auth.users.on_auth_user_created` trigger attached to that function. The existing anonymous `submit_account_email_recovery` RPC is a separate pre-existing feature with a three-requests-per-contact-email-per-24-hours check; it is not changed by this order migration.
+
+The Testing security check reports the new order RPCs as authenticated SECURITY DEFINER functions. This is expected for the current design because checkout, status updates and message sending are called as authenticated RPCs and enforce identity/ownership/admin checks inside the function bodies. These findings must remain documented and should be re-reviewed after the Production migration. Leaked-password protection is a separate Auth dashboard setting and remains outstanding.
 
 ## Latest verification (1 December 2026)
 
