@@ -235,6 +235,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
   const loadInput = (text, name = '') => {
     setError('')
     setReport(null)
+    setPublishImported(false)
     try {
       const parsed = parseBulkCardLookupInput(text)
       const prepared = parsed.map((row, index) => makeLookupRow(row, index, categories, sets))
@@ -464,6 +465,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
         ? { ...row, imported: true, approved: false, status: 'imported' }
         : row))
       setReport(importReport)
+      setPublishImported(false)
       if (importReport.imported) onSaved()
     } catch (importError) {
       setError(importError.message || 'Bulk card import failed.')
@@ -505,7 +507,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
           <button className="button button--gold" type="button" disabled={!inputText.trim()} onClick={() => loadInput(inputText)}>
             <ListChecks size={15}/> Prepare card list
           </button>
-          <button className="button button--outline" type="button" disabled={!rows.length && !inputText} onClick={() => { setRows([]); setInputText(''); setFileName(''); setReport(null); setError(''); setExpandedRow('') }}>
+          <button className="button button--outline" type="button" disabled={!rows.length && !inputText} onClick={() => { setRows([]); setInputText(''); setFileName(''); setReport(null); setError(''); setExpandedRow(''); setPublishImported(false) }}>
             Clear list
           </button>
         </div>
