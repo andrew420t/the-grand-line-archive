@@ -7324,3 +7324,46 @@ h2 em {
   .product-edit-library-photo img { height: 112px; }
   .product-edit-photo-choice__studio .photo-studio { padding: 8px; }
 }
+
+
+/* Catalogue lookup results: keep actions full-width and readable on phones. */
+.catalogue-match-card__actions {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+.catalogue-match-card__actions .button {
+  min-width: 0;
+  max-width: none;
+}
+@media (max-width: 600px) {
+  .catalogue-match-card {
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: start;
+  }
+  .catalogue-match-card__image-trigger {
+    width: 72px;
+    min-width: 0;
+  }
+  .catalogue-match-card__details {
+    width: 100%;
+    min-width: 0;
+  }
+  .catalogue-match-card__actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 8px;
+  }
+  .catalogue-match-card__actions .button {
+    width: 100%;
+    min-height: 44px;
+    padding-inline: 12px;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+    line-height: 1.25;
+    justify-content: center;
+  }
+}
