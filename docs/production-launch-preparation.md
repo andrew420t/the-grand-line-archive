@@ -148,29 +148,37 @@ A separate post-correction rollback-only execution against Testing's existing cu
 
 ### Post-correction runtime assertions
 
-The corrected migration was then applied to a fresh temporary clone schema, still inside a single Testing transaction, and the following runtime assertions all passed:
+The final ACL-adjusted migration was then applied to a fresh temporary clone schema inside one Testing transaction. The clone reproduced the inspected legacy Production constraints and relevant policy names, including:
+- `orders.total NOT NULL` and its `auth.users` user foreign key.
+- `order_items.quantity NOT NULL`, `price_at_purchase NOT NULL`, nullable legacy `card_id`, and its foreign keys.
+- Product non-negative price/stock checks and allowed status check.
+- Profile role check (`customer` or `admin`) and auth-user foreign key.
+- Existing order, order-item and profile policy names, including admin policies.
+- The existing `auth.users.on_auth_user_created` trigger referencing `public.handle_new_user()`.
 
-- Checkout created an order and item row with both legacy and new amount/price fields populated.
-- Stock reservation reduced the temporary product quantity by the requested amount.
-- A customer message was stored with the customer sender role; after switching the test profile role to admin, an administrator reply was stored with the admin sender role.
-- The allowed order status path pending → processing → shipped → completed succeeded.
+The final runtime assertions all passed:
+- Checkout created order and item rows with both legacy and new amount/price fields populated.
+- Stock reservation reduced the temporary product quantity correctly.
+- Customer messages and administrator replies were stored with the correct sender roles.
+- The allowed status path pending → processing → shipped → completed succeeded.
 - An invalid completed → cancelled transition was rejected.
-- Cancelling a second reserved order restored stock exactly once; repeating cancellation did not restore it again.
-- An insufficient-stock checkout was rejected and did not change stock.
+- Cancellation restored reserved stock exactly once, including on a repeated cancellation request.
+- Insufficient-stock checkout was rejected without changing stock.
+
+The migration now preserves the existing `handle_new_user()` trigger function ACL rather than changing privileges on the function already attached to Supabase Auth. It still restricts inherited PUBLIC/anon execution of `is_admin()` while granting the required authenticated/service_role execution.
 
 The full test transaction was rolled back. A follow-up query confirmed the temporary schema was absent and Testing remained at 1 order, 1 order item and 0 order messages. A separate read-only Production check still showed 0 orders, 0 order items, no `create_order_atomic(jsonb)` function and no `order_messages` table. No Production changes were made.
 
 ### Remaining validation
 
-These rehearsals provide strong SQL/schema and core RPC-behaviour evidence against a clone of the inspected legacy Production column and policy names. They are not a byte-for-byte clone of every Production constraint, trigger, grant, extension, or dependency. They do not test browser checkout, live email delivery, the deployed Edge Function, or Cloudflare Production settings. Those operational checks remain outstanding and require their separate approval/access gates. Production remains unmodified.
+These rehearsals provide strong SQL/schema and core RPC-behaviour evidence against a clone of the inspected Production column, constraint and policy shapes. They are not a byte-for-byte clone of every Production extension, role membership, default privilege, or external dependency. They do not test browser checkout, live email delivery, the deployed Edge Function, or Cloudflare Production settings. Those operational checks remain outstanding and require their separate approval/access gates. Production remains unmodified.
 
 ## Latest verification (1 December 2026)
 
-- Current PR head: `6d0c6b76c81b0d55b8819bb5f82fda7fa66bd225`.
-- GitHub Actions `Verify application` run #1344 completed successfully. Dependency installation, automated tests, lint, and the production Vite build all completed successfully.
-- GitHub Actions `Cloudflare Isolated Preview` run #38 completed successfully for the isolated demo preview build. The dedicated preview Worker configuration and deployment steps were skipped because preview deployment credentials were unavailable; this is not evidence of a live Preview Worker deployment.
-- The GitHub `Workers Builds: the-grand-line-archive` check also completed successfully on this PR head.
-- A post-correction rollback-only SQL run was executed against the Testing project's existing schema. The migration completed without SQL errors and the transaction was explicitly rolled back. A follow-up read confirmed Testing still had 1 order, 1 order item, and 0 order messages. This validates execution against the current Testing schema only; it does not replace the exact legacy-Production-schema clone rehearsal.
+- The application verification run #1347 completed successfully on commit `9599f072db196b1d53e972402b485af85a5ff84f`.
+- The Cloudflare Isolated Preview run #41 completed successfully on that same commit as an isolated demo build. Dedicated preview Worker configuration and deployment were skipped because preview deployment credentials were unavailable; this is not evidence of a live Preview Worker deployment.
+- The `Workers Builds: the-grand-line-archive` check also completed successfully on that commit.
+- A subsequent migration-only hardening change on commit `a9a918ebb9a133b9bc0e72974775f1bdf5db12e5` preserves the existing Auth trigger function ACL. Its full constraint/runtime rehearsal passed and was rolled back, with Testing data unchanged. Fresh GitHub checks for this latest commit are required before merge.
 - Production Supabase remains unchanged. No Production migration, Edge Function deployment, or Cloudflare Production deployment has been performed.
 
 ## Independent Production migration review (1 December 2026)
@@ -179,7 +187,7 @@ A read-only review of the live Production catalog found that the proposed migrat
 
 The migration has therefore been corrected in the PR branch to leave the separate legacy `messages` subsystem unchanged. The live Production `orders` and `order_items` tables have nullable legacy `card_id` and the expected legacy columns; the inspected `products` table contains the fields required by the checkout RPC, and `profiles.display_name` exists. Production's existing `is_admin()` and `handle_new_user()` definitions were also inspected read-only.
 
-This correction is limited to removing unsupported policy alterations; it does not apply the migration or change Production. The fresh CI run and rollback-only current-Testing-schema execution are now complete (see Latest verification). The earlier legacy-schema clone rehearsal predates this correction and is not being represented as a post-correction rehearsal. Before the migration can be considered ready for approval, repeat the end-to-end legacy-schema clone rehearsal using the corrected SQL and verify all runtime assertions.
+This correction is limited to removing unsupported policy alterations; it does not apply the migration or change Production. The final ACL adjustment also preserves the existing Auth trigger function privileges after confirming that `auth.users.on_auth_user_created` references `public.handle_new_user()`. The final migration was rehearsed against a rollback-only legacy-schema clone with the inspected Production constraints and policies, and the end-to-end RPC assertions passed. Fresh GitHub checks for the final migration commit remain required.
 
 ## Explicit approval gates
 
