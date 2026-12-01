@@ -6988,3 +6988,23 @@ h2 em {
   .camera-panel--number .camera-controls > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .camera-panel--number .camera-controls .button { padding-inline: 7px; font-size: 10px; }
 }
+
+
+.camera-focus-tools {
+  display: grid;
+  gap: 5px;
+  padding: 8px 9px;
+  color: #b8ad92;
+  background: rgba(201, 168, 102, .06);
+  border: 1px solid rgba(201, 168, 102, .18);
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.camera-focus-tools .button {
+  justify-self: start;
+  width: auto;
+  min-height: 30px;
+  padding: 5px 10px;
+  font-size: 10px;
+}
