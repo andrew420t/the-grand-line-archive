@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { AlertCircle, Check, FileSpreadsheet, Upload, Download } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { buildNewProductPayload, EXTENDED_CARD_COLUMNS, resolveSetIdForCode, PRODUCT_STATUS } from './productSchema'
+import { buildNewProductPayload, EXTENDED_CARD_COLUMNS, resolveSetIdForCode } from './productSchema'
 import { findCatalogueMatches, catalogueMatchToForm } from './cardCatalogue'
 import CatalogueMatchCard from './CatalogueMatchCard'
 import { parseCsv, isBulkImportDuplicate, validateBulkImportNumericFields, preferCatalogueValue, hasExtendedCardValues, buildBulkImportTemplateCsv } from './bulkImportCsv'
@@ -168,9 +168,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
           catalogue_match_id: row.catalogue_match_id || '', catalogue_printing_key: row.catalogue_printing_key || '',
           catalogue_reference_image_url: row.catalogue_reference_image_url || '', catalogue_reference_image_source: row.catalogue_reference_image_source || '',
         }
-        const payload = buildNewProductPayload(form, row.matchingSet?.id || '', usesExtended)
-        // Imported inventory is private until an administrator posts it.
-        payload.status = publishImported ? PRODUCT_STATUS.PUBLIC : PRODUCT_STATUS.PRIVATE
+        const payload = buildNewProductPayload(form, row.matchingSet?.id || '', usesExtended, publishImported)
         const insert = await supabase.from('products').insert(payload)
         if (insert.error) result.failures.push({ row: row._row, name: row.name, error: insert.error.message })
         else {
