@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  calculateCameraFrameCrop,
+  cropRectFromDrag,
+  validateNormalizedPhotoCrop,
+} from '../src/admin/photoCapture.js'
+
+test('manual crop selection supports dragging in either direction', () => {
+  assert.deepEqual(cropRectFromDrag({ x: 0.8, y: 0.7 }, { x: 0.2, y: 0.1 }), {
+    x: 0.2, y: 0.1, width: 0.6, height: 0.6,
+  })
+})
+
+test('manual crop maps percentage selection to original image pixels', () => {
+  assert.deepEqual(validateNormalizedPhotoCrop({ x: 10, y: 20, width: 40, height: 30 }, 1000, 2000), {
+    x: 100, y: 400, width: 400, height: 600,
+  })
+})
+
+test('manual crop rejects selections that are too small or outside the photograph', () => {
+  assert.equal(validateNormalizedPhotoCrop({ x: 0, y: 0, width: 1, height: 1 }, 1000, 1000), null)
+  assert.equal(validateNormalizedPhotoCrop({ x: 90, y: 20, width: 20, height: 30 }, 1000, 1000), null)
+  assert.equal(validateNormalizedPhotoCrop({ x: -1, y: 0, width: 50, height: 50 }, 1000, 1000), null)
+})
+
+test('camera number guide maps the visible rectangle to source pixels', () => {
+  assert.deepEqual(calculateCameraFrameCrop({
+    sourceWidth: 1600,
+    sourceHeight: 1200,
+    previewWidth: 400,
+    previewHeight: 300,
+    frameLeft: 40,
+    frameTop: 120,
+    frameWidth: 320,
+    frameHeight: 60,
+    zoom: 1,
+    hardwareZoom: false,
+  }), { x: 160, y: 480, width: 1280, height: 240 })
+})
+
+test('digital camera zoom maps the guide to a tighter source crop', () => {
+  assert.deepEqual(calculateCameraFrameCrop({
+    sourceWidth: 1600,
+    sourceHeight: 1200,
+    previewWidth: 400,
+    previewHeight: 300,
+    frameLeft: 40,
+    frameTop: 120,
+    frameWidth: 320,
+    frameHeight: 60,
+    zoom: 2,
+    hardwareZoom: false,
+  }), { x: 480, y: 540, width: 640, height: 120 })
+})
+
+test('hardware camera zoom is not applied twice when mapping the guide', () => {
+  assert.deepEqual(calculateCameraFrameCrop({
+    sourceWidth: 1600,
+    sourceHeight: 1200,
+    previewWidth: 400,
+    previewHeight: 300,
+    frameLeft: 40,
+    frameTop: 120,
+    frameWidth: 320,
+    frameHeight: 60,
+    zoom: 2,
+    hardwareZoom: true,
+  }), { x: 160, y: 480, width: 1280, height: 240 })
+})
+
+test('camera guide rejects a frame extending outside the visible image', () => {
+  assert.equal(calculateCameraFrameCrop({
+    sourceWidth: 1600,
+    sourceHeight: 1200,
+    previewWidth: 400,
+    previewHeight: 300,
+    frameLeft: 0,
+    frameTop: 0,
+    frameWidth: 400,
+    frameHeight: 280,
+    zoom: 2,
+    hardwareZoom: false,
+  }), null)
+})
