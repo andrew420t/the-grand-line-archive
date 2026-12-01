@@ -884,6 +884,13 @@ function Storefront() {
           >
             The archive
           </Link>
+          <Link
+            className="nav-link captains-mobile-link"
+            to="/admin/access"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            Captain's Quarters
+          </Link>
           {isAdmin && (
             <Link
               className={location.pathname === '/admin' ? 'nav-link nav-link--active' : 'nav-link'}
@@ -903,7 +910,7 @@ function Storefront() {
           <button
             className="icon-button account-button"
             type="button"
-            aria-label={user ? 'View orders' : 'Sign in'}
+            aria-label={user ? 'Open your account and wanted poster settings' : 'Sign in to choose your wanted poster'}
             onClick={openAccount}
           >
             {user ? <WantedPosterAvatar avatarKey={user?.user_metadata?.avatar_key || profile?.avatar_key || 'luffy'} size="small" /> : <CircleUserRound size={19} />}
