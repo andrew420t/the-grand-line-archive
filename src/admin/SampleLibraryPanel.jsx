@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, ArrowDownWideNarrow, BookOpen, Check, Filter, LoaderCircle, PackagePlus, RefreshCw, Search, SlidersHorizontal } from 'lucide-react'
 import { getCatalogueImageGallery } from './cardCatalogue'
 import CatalogueReferenceImage from './CatalogueReferenceImage'
+import './SampleLibraryPanel.css'
 
 const ALL_FILTERS = {
   query: '',
