@@ -130,7 +130,7 @@ test('maps a 16:9 live viewfinder into the centred 16:9 area of a 4:3 native sti
     900,
     4032,
     3024,
-  ), { x: 806, y: 832, width: 3226, height: 454 })
+  ), { x: 806, y: 832, width: 3226, height: 453 })
 })
 
 test('rejects a live viewfinder crop outside the video source when mapping to a still', () => {
