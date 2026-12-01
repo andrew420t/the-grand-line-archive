@@ -114,3 +114,15 @@ export function mapCameraCropToCaptureSource(crop, videoWidth, videoHeight, sour
   const bottom = Math.max(top + 1, Math.min(sourceTop + activeHeight, Math.round(sourceTop + (y + height) / vh * activeHeight)))
   return { x: left, y: top, width: right - left, height: bottom - top }
 }
+
+/**
+ * iOS Safari/Home Screen should use the system still-photo capture flow for
+ * ordinary photos instead of a live getUserMedia video preview. iPadOS may
+ * report a desktop Mac platform, so include its touch-capable platform mode.
+ */
+export function prefersNativeStillCameraCapture(environment = {}) {
+  const userAgent = String(environment.userAgent || '')
+  const platform = String(environment.platform || '')
+  const maxTouchPoints = Number(environment.maxTouchPoints || 0)
+  return /iPhone|iPad|iPod/i.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1)
+}
