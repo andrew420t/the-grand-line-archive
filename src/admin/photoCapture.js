@@ -40,16 +40,30 @@ export function calculateCameraFrameCrop({
   frameHeight,
   zoom = 1,
   hardwareZoom = false,
+  videoLeft = null,
+  videoTop = null,
+  videoWidth = null,
+  videoHeight = null,
 }) {
+  const hasRenderedVideoBox = [videoLeft, videoTop, videoWidth, videoHeight].every((value) => Number.isFinite(Number(value)))
   const values = [sourceWidth, sourceHeight, previewWidth, previewHeight, frameLeft, frameTop, frameWidth, frameHeight, zoom].map(Number)
+  if (hasRenderedVideoBox) values.push(Number(videoLeft), Number(videoTop), Number(videoWidth), Number(videoHeight))
   if (!values.every(Number.isFinite)) return null
   if (sourceWidth <= 0 || sourceHeight <= 0 || previewWidth <= 0 || previewHeight <= 0 || frameWidth <= 0 || frameHeight <= 0 || zoom < 1) return null
-  const fit = Math.min(previewWidth / sourceWidth, previewHeight / sourceHeight)
+  const boxLeft = hasRenderedVideoBox ? Number(videoLeft) : 0
+  const boxTop = hasRenderedVideoBox ? Number(videoTop) : 0
+  const boxWidth = hasRenderedVideoBox ? Number(videoWidth) : previewWidth
+  const boxHeight = hasRenderedVideoBox ? Number(videoHeight) : previewHeight
+  if (boxWidth <= 0 || boxHeight <= 0) return null
+  // When supplied, the video box is measured after CSS zoom transforms. Its
+  // DOM rectangle therefore describes the exact rendered image container;
+  // object-fit: contain letterboxing is calculated inside that rectangle.
+  const fit = Math.min(boxWidth / sourceWidth, boxHeight / sourceHeight)
   const width = sourceWidth * fit
   const height = sourceHeight * fit
-  const scale = hardwareZoom ? 1 : zoom
-  const left = previewWidth / 2 + ((previewWidth - width) / 2 - previewWidth / 2) * scale
-  const top = previewHeight / 2 + ((previewHeight - height) / 2 - previewHeight / 2) * scale
+  const scale = hasRenderedVideoBox || hardwareZoom ? 1 : zoom
+  const left = boxLeft + (boxWidth - width) / 2 + (hasRenderedVideoBox ? 0 : ((previewWidth - width) / 2 - previewWidth / 2) * (scale - 1))
+  const top = boxTop + (boxHeight - height) / 2 + (hasRenderedVideoBox ? 0 : ((previewHeight - height) / 2 - previewHeight / 2) * (scale - 1))
   const displayedWidth = width * scale
   const displayedHeight = height * scale
   const x = (frameLeft - left) / displayedWidth
