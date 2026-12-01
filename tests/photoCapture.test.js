@@ -83,3 +83,41 @@ test('camera guide rejects a frame in the letterboxed area outside the video ima
     hardwareZoom: false,
   }), null)
 })
+
+test('camera guide maps against the actual rendered video box inside a wider panel', () => {
+  assert.deepEqual(calculateCameraFrameCrop({
+    sourceWidth: 1920,
+    sourceHeight: 1080,
+    previewWidth: 360,
+    previewHeight: 270,
+    videoLeft: 0,
+    videoTop: 0,
+    videoWidth: 360,
+    videoHeight: 270,
+    frameLeft: 25,
+    frameTop: 105,
+    frameWidth: 310,
+    frameHeight: 60,
+    zoom: 7.8,
+    hardwareZoom: true,
+  }), { x: 133, y: 380, width: 1653, height: 320 })
+})
+
+test('camera guide maps a CSS-zoomed video using its transformed DOM rectangle', () => {
+  assert.deepEqual(calculateCameraFrameCrop({
+    sourceWidth: 1920,
+    sourceHeight: 1080,
+    previewWidth: 360,
+    previewHeight: 270,
+    videoLeft: -1260,
+    videoTop: -945,
+    videoWidth: 2880,
+    videoHeight: 2160,
+    frameLeft: 25,
+    frameTop: 105,
+    frameWidth: 310,
+    frameHeight: 60,
+    zoom: 1,
+    hardwareZoom: false,
+  }), { x: 857, y: 520, width: 207, height: 40 })
+})

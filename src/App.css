@@ -6932,3 +6932,59 @@ h2 em {
   .camera-number-frame { top: 41%; height: 18%; }
   .photo-crop-editor__actions > button { flex: 1 1 45%; }
 }
+
+
+/* Keep the dedicated number camera inside narrow phone viewports. */
+.camera-panel--number {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.camera-panel--number > * { min-width: 0; max-width: 100%; }
+.camera-preview--number {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: min(56vw, 370px);
+  min-height: 190px;
+  max-height: 370px;
+  aspect-ratio: 4 / 3;
+  box-sizing: border-box;
+}
+.camera-preview--number video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+.camera-panel--number .camera-controls {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 4px 0 0;
+}
+.camera-panel--number .camera-controls > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+}
+.camera-panel--number .camera-controls .button {
+  min-width: 0;
+  white-space: normal;
+}
+.camera-panel--number .camera-number-frame::after {
+  max-width: calc(100vw - 80px);
+  font-size: clamp(8px, 2.2vw, 10px);
+}
+@media (max-width: 640px) {
+  .photo-studio { min-width: 0; padding: 12px; }
+  .camera-panel--number { padding: 9px; gap: 10px; }
+  .camera-preview--number { height: min(56vw, 320px); min-height: 180px; }
+  .camera-panel--number .camera-controls > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .camera-panel--number .camera-controls .button { padding-inline: 7px; font-size: 10px; }
+}

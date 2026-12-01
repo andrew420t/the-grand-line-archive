@@ -49,11 +49,16 @@ function getNumberFrameCrop(video, preview, frame, zoom, hardwareZoom) {
   if (!video?.videoWidth || !video?.videoHeight || !preview || !frame) return null
   const p = preview.getBoundingClientRect()
   const f = frame.getBoundingClientRect()
+  const v = video.getBoundingClientRect()
   return calculateCameraFrameCrop({
     sourceWidth: video.videoWidth,
     sourceHeight: video.videoHeight,
     previewWidth: p.width,
     previewHeight: p.height,
+    videoLeft: v.left - p.left,
+    videoTop: v.top - p.top,
+    videoWidth: v.width,
+    videoHeight: v.height,
     frameLeft: f.left - p.left,
     frameTop: f.top - p.top,
     frameWidth: f.width,
@@ -102,7 +107,12 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
 
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: facingMode } },
+          video: {
+            facingMode: { ideal: facingMode },
+            width: { ideal: 3840 },
+            height: { ideal: 2160 },
+            frameRate: { ideal: 30, max: 30 },
+          },
           audio: false,
         })
         if (!active) {
@@ -111,6 +121,11 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
         }
         cameraTrackRef.current = stream.getVideoTracks()[0] || null
         const capabilities = cameraTrackRef.current?.getCapabilities?.()
+        // Prefer continuous autofocus on devices that expose it. Unsupported
+        // focus controls are ignored so camera startup remains cross-browser.
+        if (capabilities?.focusMode?.includes?.('continuous')) {
+          cameraTrackRef.current.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {})
+        }
         if (capabilities?.zoom && Number.isFinite(capabilities.zoom.max) && capabilities.zoom.max > capabilities.zoom.min) {
           setCameraZoomRange({ min: capabilities.zoom.min, max: capabilities.zoom.max })
           setCameraZoom(capabilities.zoom.min)
