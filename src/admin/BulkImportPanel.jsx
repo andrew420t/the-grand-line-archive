@@ -5,6 +5,7 @@ import { buildNewProductPayload, EXTENDED_CARD_COLUMNS, resolveSetIdForCode, PRO
 import { findCatalogueMatches, catalogueMatchToForm } from './cardCatalogue'
 import CatalogueMatchCard from './CatalogueMatchCard'
 import { parseCsv, isBulkImportDuplicate, validateBulkImportNumericFields, preferCatalogueValue, hasExtendedCardValues, buildBulkImportTemplateCsv } from './bulkImportCsv'
+import ArchivePublicationControl from './ArchivePublicationControl'
 
 function downloadTemplate() {
   const url = URL.createObjectURL(new Blob([buildBulkImportTemplateCsv()], { type: 'text/csv;charset=utf-8' }))
@@ -23,6 +24,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
   const [report, setReport] = useState(null)
   const [error, setError] = useState('')
   const [includeDuplicates, setIncludeDuplicates] = useState(false)
+  const [publishImported, setPublishImported] = useState(false)
   const [schemaReady, setSchemaReady] = useState(false)
   const [catalogueMatches, setCatalogueMatches] = useState({})
   const [catalogueLoadingRow, setCatalogueLoadingRow] = useState(null)
@@ -168,7 +170,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
         }
         const payload = buildNewProductPayload(form, row.matchingSet?.id || '', usesExtended)
         // Imported inventory is private until an administrator posts it.
-        payload.status = PRODUCT_STATUS.PRIVATE
+        payload.status = publishImported ? PRODUCT_STATUS.PUBLIC : PRODUCT_STATUS.PRIVATE
         const insert = await supabase.from('products').insert(payload)
         if (insert.error) result.failures.push({ row: row._row, name: row.name, error: insert.error.message })
         else {
@@ -202,6 +204,18 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
       {prepared.length > 0 && <>
         <div className="bulk-import-summary"><strong>{readyRows.length} ready</strong><span>{prepared.filter((row) => row.issues.length).length} flagged for review · {prepared.filter((row) => row.duplicate || row.duplicateInFile).length} possible duplicates</span></div>
         <label className="check-field"><input type="checkbox" checked={includeDuplicates} onChange={(event) => setIncludeDuplicates(event.target.checked)}/><span>Override duplicate checks (creates separate records; use only when intentional)</span></label>
+        {readyRows.length > 0 && (
+          <ArchivePublicationControl
+            checked={publishImported}
+            onChange={setPublishImported}
+            disabled={busy}
+            label="Post imported cards straight to the public Archive"
+            description={`If confirmed, all ${readyRows.length} reviewed cards that import successfully will be visible to customers.`}
+            confirmTitle={`Post all ${readyRows.length} imported cards to the public Archive?`}
+            confirmDescription="Every card in this reviewed batch that imports successfully will be made active and visible to customers. You can make individual cards private again from Products."
+            confirmLabel="Yes, publish this batch"
+          />
+        )}
         <div className="bulk-import-table-wrap"><table className="bulk-import-table"><thead><tr><th>Row</th><th>Card</th><th>Number</th><th>Set</th><th>Rarity</th><th>Qty</th><th>Price</th><th>Review</th></tr></thead><tbody>{prepared.map((row) => <tr key={row._row}><td>{row._row}</td><td>{row.name || '—'}</td><td>{row.card_number || '—'}</td><td>{row.matchingSet?.name || row.set_code || '—'}</td><td>{row.rarity || '—'}</td><td>{row.stock_quantity || '1'}</td><td>{row.price_gbp || '£0 inactive'}</td><td>{row.issues.length ? row.issues.join('; ') : 'Ready'}{row.card_number && <div className="bulk-catalogue-tools"><button className="text-button" type="button" disabled={catalogueLoadingRow === row._row} onClick={() => lookupRow(row)}>{catalogueLoadingRow === row._row ? 'Looking up…' : 'Find card details'}</button>{catalogueMatches[row._row]?.length > 0 && <div className="bulk-catalogue-match-list">{catalogueMatches[row._row].map((match) => <CatalogueMatchCard key={match.id} match={match} onUseDetails={() => applyRowMatch(row, match)} useLabel="Use details" compact />)}</div>}</div>}</td></tr>)}</tbody></table></div>
         <button className="button button--gold" type="button" disabled={busy || !readyRows.length} onClick={importRows}>{busy ? 'Importing…' : 'Import ' + readyRows.length + ' reviewed card(s)'}</button>
       </>}
