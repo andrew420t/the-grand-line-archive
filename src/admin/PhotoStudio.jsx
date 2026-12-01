@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Crop, ImagePlus, RotateCw, ScanLine, Upload, X } from 'lucide-react'
-import { calculateCameraFrameCrop, cropRectFromDrag, validateNormalizedPhotoCrop } from './photoCapture'
+import { calculateCameraFrameCrop, cropRectFromDrag, mapCameraCropToCaptureSource, validateNormalizedPhotoCrop } from './photoCapture'
 
 const photoRoles = [
   ['front', 'Card front'],
@@ -301,16 +301,10 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
       const sourceWidth = captureSource === video ? video.videoWidth : captureSource.width
       const sourceHeight = captureSource === video ? video.videoHeight : captureSource.height
       const crop = numberCrop
-        ? {
-            x: Math.round(numberCrop.x / video.videoWidth * sourceWidth),
-            y: Math.round(numberCrop.y / video.videoHeight * sourceHeight),
-            width: Math.round(numberCrop.width / video.videoWidth * sourceWidth),
-            height: Math.round(numberCrop.height / video.videoHeight * sourceHeight),
-          }
+        ? mapCameraCropToCaptureSource(numberCrop, video.videoWidth, video.videoHeight, sourceWidth, sourceHeight)
         : null
+      if (numberCrop && !crop) throw new Error('The high-resolution camera image did not match the live viewfinder. Please retry the capture.')
       if (crop) {
-        crop.width = Math.max(1, Math.min(crop.width, sourceWidth - crop.x))
-        crop.height = Math.max(1, Math.min(crop.height, sourceHeight - crop.y))
         canvas.width = crop.width
         canvas.height = crop.height
         context.drawImage(captureSource, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height)
