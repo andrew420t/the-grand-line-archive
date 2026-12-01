@@ -158,6 +158,14 @@ This is a strong SQL/schema and function-behaviour rehearsal, but it is not a pr
 - Production Supabase remains unchanged.
 - The migration has not been executed against Production or Testing. It still needs a safe schema-level validation before it can be called migration-ready.
 
+## Independent Production migration review (1 December 2026)
+
+A read-only review of the live Production catalog found that the proposed migration attempted to alter two policies on the legacy `public.messages` table (`Users can send messages` and `Users can view their own messages`) that do not exist in Production. Those statements would have caused the migration to stop with an error before completion.
+
+The migration has therefore been corrected in the PR branch to leave the separate legacy `messages` subsystem unchanged. The live Production `orders` and `order_items` tables have nullable legacy `card_id` and the expected legacy columns; the inspected `products` table contains the fields required by the checkout RPC, and `profiles.display_name` exists. Production's existing `is_admin()` and `handle_new_user()` definitions were also inspected read-only.
+
+This correction is limited to removing unsupported policy alterations; it does not apply the migration or change Production. A fresh end-to-end rehearsal against a clone reflecting the exact live Production schema and a fresh CI run are still required before the migration can be considered ready for approval.
+
 ## Explicit approval gates
 
 The owner has explicitly authorised continuing with the launch preparation despite the absence of a Production backup. This does not authorise Production deployment. Any database migration must still be proven compatible and reviewed against the live schema, and the exact migration effects must be reported before execution. Auth, Storage, Edge Function secrets, Cloudflare configuration and Production deployment remain separate operational steps; dashboard-only actions must be identified honestly.
