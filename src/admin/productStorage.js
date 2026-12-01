@@ -217,3 +217,99 @@ export async function deleteLibraryPhoto(path, supabaseClient = supabase) {
   const result = await supabaseClient.storage.from(CARD_IMAGE_BUCKET).remove([path])
   if (result.error) throw new Error(`Could not delete image: ${result.error.message}`)
 }
+/**
+ * Attach an existing administrator image-library photo to a product without
+ * downloading/re-uploading it in the browser. A product-owned copy keeps the
+ * stock image working if the administrator later cleans up their library.
+ */
+export async function attachLibraryPhotoToProduct({ productId, userId, photo, supabaseClient = supabase }) {
+  if (!supabaseClient) throw new Error('Supabase is not configured.')
+  if (!productId || !userId || !photo?.path) throw new Error('Choose an image from your administrator image library.')
+  const expectedFolder = `${userId}/library/`
+  if (!String(photo.path).startsWith(expectedFolder)) {
+    throw new Error('This image is not in your administrator image library.')
+  }
+
+  const storage = supabaseClient.storage.from(CARD_IMAGE_BUCKET)
+  const destinationPath = `${productId}/front/${crypto.randomUUID()}.jpg`
+  let copied = false
+  let metadataInserted = false
+  let productImageUpdateAttempted = false
+  let previousProductImageUrl = null
+  let imageUrl = ''
+  try {
+    const copyResult = await storage.copy(photo.path, destinationPath)
+    if (copyResult.error) throw new Error(`Could not attach the selected library image: ${copyResult.error.message}`)
+    copied = true
+
+    const { data } = storage.getPublicUrl(destinationPath)
+    imageUrl = data.publicUrl
+    const imageRecord = {
+      product_id: productId,
+      image_url: imageUrl,
+      storage_path: destinationPath,
+      role: 'front',
+      sort_order: 0,
+      uploaded_by: userId,
+    }
+    const metadataResult = await supabaseClient.from('product_images').insert([imageRecord])
+    if (metadataResult.error) throw new Error(`Image copied but could not be linked to the product: ${metadataResult.error.message}`)
+    metadataInserted = true
+
+    const currentProduct = await supabaseClient
+      .from('products')
+      .select('id,image_url')
+      .eq('id', productId)
+      .maybeSingle()
+    if (currentProduct.error || !currentProduct.data?.id) {
+      throw new Error(`Could not verify the product before changing its main image: ${currentProduct.error?.message || 'Product not found'}`)
+    }
+    previousProductImageUrl = currentProduct.data.image_url ?? null
+    productImageUpdateAttempted = true
+    const productResult = await supabaseClient
+      .from('products')
+      .update({ image_url: imageUrl, updated_at: new Date().toISOString() })
+      .eq('id', productId)
+      .select('id')
+      .maybeSingle()
+    if (productResult.error || !productResult.data?.id) {
+      throw new Error(`Image is linked but the product's main image could not be updated: ${productResult.error?.message || 'Product not found'}`)
+    }
+    return imageRecord
+  } catch (error) {
+    const cleanupMessages = []
+    if (productImageUpdateAttempted) {
+      try {
+        const restoreResult = await supabaseClient
+          .from('products')
+          .update({ image_url: previousProductImageUrl, updated_at: new Date().toISOString() })
+          .eq('id', productId)
+          .eq('image_url', imageUrl)
+          .select('id')
+          .maybeSingle()
+        if (restoreResult.error) cleanupMessages.push(`product image rollback failed: ${restoreResult.error.message}`)
+        else if (!restoreResult.data) cleanupMessages.push('product image rollback was not applied because the product image changed concurrently')
+      } catch (restoreError) {
+        cleanupMessages.push(`product image rollback failed: ${restoreError.message || String(restoreError)}`)
+      }
+    }
+    if (metadataInserted) {
+      try {
+        const result = await supabaseClient.from('product_images').delete().in('storage_path', [destinationPath])
+        if (result.error) cleanupMessages.push(`image metadata cleanup failed: ${result.error.message}`)
+      } catch (cleanupError) {
+        cleanupMessages.push(`image metadata cleanup failed: ${cleanupError.message || String(cleanupError)}`)
+      }
+    }
+    if (copied) {
+      try {
+        const result = await storage.remove([destinationPath])
+        if (result.error) cleanupMessages.push(`copied image cleanup failed: ${result.error.message}`)
+      } catch (cleanupError) {
+        cleanupMessages.push(`copied image cleanup failed: ${cleanupError.message || String(cleanupError)}`)
+      }
+    }
+    const cleanup = cleanupMessages.length ? ` (${cleanupMessages.join('; ')})` : ''
+    throw new Error(`${error.message || String(error)}${cleanup}`)
+  }
+}

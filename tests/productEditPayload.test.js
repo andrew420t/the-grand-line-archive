@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildProductEditPayload, parseInventoryStockUpdate, productUpdateFailure, saveProductBulkCategory } from '../src/admin/productEditPayload.js'
+import { buildCatalogueReviewDraft, buildProductEditPayload, parseInventoryStockUpdate, productUpdateFailure, saveProductBulkCategory } from '../src/admin/productEditPayload.js'
 
 const fields = [
   { key: 'name', column: 'name', required: true },
@@ -201,4 +201,50 @@ test('bulk category persistence rejects unconfirmed writes instead of showing su
     () => saveProductBulkCategory(client, 'product-1', true),
     /did not confirm the requested Bulk category/,
   )
+})
+
+
+test('catalogue match prepares an editable draft and only fills blank fields', () => {
+  const raw = {
+    name: 'My existing card title',
+    card_number: 'OP16-118',
+    language: '',
+    rarity: '',
+    power: 5000,
+    effect_text: null,
+    set_id: '',
+    category_id: 'category-existing',
+    catalogue_match_id: '',
+    catalogue_printing_key: '',
+    catalogue_reference_image_url: '',
+    reference_image_url: '',
+  }
+  const details = {
+    name: 'Portgas D. Ace',
+    card_number: 'OP16-118',
+    language: 'English',
+    rarity: 'Secret Rare',
+    power: 6000,
+    effect_text: 'Catalogue effect',
+    catalogue_match_id: 'match-ace-base',
+    catalogue_printing_key: 'printing-ace-base',
+    catalogue_reference_image_url: 'https://example.test/ace-sample.png',
+    catalogue_reference_image_source: 'Bandai sample',
+    reference_image_url: 'https://example.test/ace-sample.png',
+  }
+  const draft = buildCatalogueReviewDraft(raw, details, 'set-op16', 'category-character')
+
+  assert.deepEqual(draft.values, {
+    language: 'English',
+    rarity: 'Secret Rare',
+    effect_text: 'Catalogue effect',
+    set_id: 'set-op16',
+  })
+  assert.equal(draft.payload.catalogue_match_id, 'match-ace-base')
+  assert.equal(draft.payload.catalogue_printing_key, 'printing-ace-base')
+  assert.equal(draft.payload.catalogue_reference_image_url, 'https://example.test/ace-sample.png')
+  assert.equal(draft.payload.reference_image_url, 'https://example.test/ace-sample.png')
+  assert.equal('name' in draft.payload, false)
+  assert.equal('power' in draft.values, false)
+  assert.equal('category_id' in draft.values, false)
 })
