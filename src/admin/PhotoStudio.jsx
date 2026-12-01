@@ -345,36 +345,40 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
 
   const applyPhotoCrop = async () => {
     if (!cropEditor) return
-    const image = await imageFromFile(cropEditor.file)
-    const crop = validateNormalizedPhotoCrop(cropSelection, image.width, image.height)
-    if (!crop) {
-      setCropError('Select a larger crop area. The selected area must be at least 32 pixels in each direction and stay inside the photo.')
-      return
+    try {
+      const image = await imageFromFile(cropEditor.file)
+      const crop = validateNormalizedPhotoCrop(cropSelection, image.width, image.height)
+      if (!crop) {
+        setCropError('Select a larger crop area. The selected area must be at least 32 pixels in each direction and stay inside the photo.')
+        return
+      }
+      const { x, y, width, height } = crop
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const context = canvas.getContext('2d')
+      if (!context) {
+        setCropError('Image cropping is unavailable in this browser.')
+        return
+      }
+      context.drawImage(image, x, y, width, height, 0, 0, width, height)
+      const blob = await new Promise((resolve, reject) => canvas.toBlob(
+        (value) => value ? resolve(value) : reject(new Error('Could not create the cropped photograph.')),
+        'image/jpeg',
+        0.96,
+      ))
+      const file = new File([blob], cropEditor.file.name.replace(/\.[^.]+$/, '') + '-crop.jpg', { type: 'image/jpeg' })
+      const previewUrl = URL.createObjectURL(file)
+      const oldPhoto = photos.find((photo) => photo.id === cropEditor.photoId)
+      if (oldPhoto?.previewUrl) URL.revokeObjectURL(oldPhoto.previewUrl)
+      onPhotosChange((current) => current.map((photo) => photo.id === cropEditor.photoId
+        ? { ...photo, file, previewUrl, name: file.name, rotation: 0, cropToCard: false, numberCrop: false }
+        : photo))
+      closeCropEditor()
+      setNotice('Cropped photograph applied. The original upload has not been overwritten.')
+    } catch (error) {
+      setCropError(error.message || 'The photograph could not be cropped. Please try again.')
     }
-    const { x, y, width, height } = crop
-    const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-    const context = canvas.getContext('2d')
-    if (!context) {
-      setCropError('Image cropping is unavailable in this browser.')
-      return
-    }
-    context.drawImage(image, x, y, width, height, 0, 0, width, height)
-    const blob = await new Promise((resolve, reject) => canvas.toBlob(
-      (value) => value ? resolve(value) : reject(new Error('Could not create the cropped photograph.')),
-      'image/jpeg',
-      0.96,
-    ))
-    const file = new File([blob], cropEditor.file.name.replace(/\.[^.]+$/, '') + '-crop.jpg', { type: 'image/jpeg' })
-    const previewUrl = URL.createObjectURL(file)
-    const oldPhoto = photos.find((photo) => photo.id === cropEditor.photoId)
-    if (oldPhoto?.previewUrl) URL.revokeObjectURL(oldPhoto.previewUrl)
-    onPhotosChange((current) => current.map((photo) => photo.id === cropEditor.photoId
-      ? { ...photo, file, previewUrl, name: file.name, rotation: 0, cropToCard: false, numberCrop: false }
-      : photo))
-    closeCropEditor()
-    setNotice('Cropped photograph applied. The original upload has not been overwritten.')
   }
 
   return (
