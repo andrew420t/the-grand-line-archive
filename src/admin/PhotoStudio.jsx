@@ -195,6 +195,7 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
           rotation: 0,
           cropToCard: false,
           numberCrop: Boolean(options.numberCrop && index === 0),
+          numberCropAspectRatio: options.numberCropAspectRatio && index === 0 ? options.numberCropAspectRatio : null,
         }
       }),
     ]
@@ -251,7 +252,7 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
         type: 'image/jpeg',
       })
       if (cameraMode === 'number') {
-        addFiles([file], { roleOverride: 'front', replaceRole: 'front', numberCrop: true })
+        addFiles([file], { roleOverride: 'front', replaceRole: 'front', numberCrop: true, numberCropAspectRatio: canvas.width / canvas.height })
         setCameraActive(false)
         onNumberScannerRequested()
         setNotice('Card-number photo captured. The number-only scanner is ready above.')
