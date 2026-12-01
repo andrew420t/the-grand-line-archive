@@ -692,18 +692,73 @@ const productEditFields = [
   { key: 'variant_label', label: 'Variant label', columns: ['variant_label'] },
 ]
 
-function ProductEditModal({ product, categories, sets, onClose, onSaved, onBulkUpdated }) {
+function ProductEditModal({
+  product,
+  categories,
+  sets,
+  user,
+  initialValues = {},
+  initialPayload = {},
+  catalogueImageUrl = '',
+  onClose,
+  onSaved,
+  onBulkUpdated,
+}) {
   const raw = product.raw || {}
   const fields = productEditFields
     .map((field) => ({ ...field, column: field.columns.find((column) => column in raw) }))
     .filter((field) => field.column)
   const [values, setValues] = useState(() =>
-    Object.fromEntries(fields.map((field) => [field.key, raw[field.column] ?? ''])),
+    Object.fromEntries(fields.map((field) => [
+      field.key,
+      initialValues[field.column] ?? initialValues[field.key] ?? raw[field.column] ?? '',
+    ])),
   )
   const [busy, setBusy] = useState(false)
   const [bulkBusy, setBulkBusy] = useState(false)
   const [bulkNotice, setBulkNotice] = useState('')
   const [error, setError] = useState('')
+  const [photos, setPhotos] = useState([])
+  const [imageChoice, setImageChoice] = useState(() => (
+    raw.image_url || product.image
+      ? 'keep'
+      : catalogueImageUrl || raw.catalogue_reference_image_url || raw.reference_image_url
+        ? 'sample'
+        : 'own'
+  ))
+  const [libraryPhotos, setLibraryPhotos] = useState([])
+  const [libraryLoading, setLibraryLoading] = useState(false)
+  const [libraryError, setLibraryError] = useState('')
+  const [selectedLibraryPhoto, setSelectedLibraryPhoto] = useState(null)
+  const photosRef = useRef(photos)
+  photosRef.current = photos
+  const sampleImage = catalogueImageUrl || raw.catalogue_reference_image_url || raw.reference_image_url || ''
+
+  useEffect(() => () => {
+    photosRef.current.forEach((photo) => {
+      if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl)
+    })
+  }, [])
+
+  useEffect(() => {
+    if (imageChoice !== 'library' || !user?.id) return undefined
+    let active = true
+    setLibraryLoading(true)
+    setLibraryError('')
+    listLibraryPhotos(user.id)
+      .then((items) => { if (active) setLibraryPhotos(items) })
+      .catch((loadError) => { if (active) setLibraryError(loadError.message || 'Could not load your uploaded image library.') })
+      .finally(() => { if (active) setLibraryLoading(false) })
+    return () => { active = false }
+  }, [imageChoice, user?.id])
+
+  const closeEditor = () => {
+    photosRef.current.forEach((photo) => {
+      if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl)
+    })
+    photosRef.current = []
+    onClose()
+  }
 
   const toggleBulkImmediately = async () => {
     const columnAvailable = fields.some((field) => field.key === 'is_bulk')
@@ -736,7 +791,20 @@ function ProductEditModal({ product, categories, sets, onClose, onSaved, onBulkU
       setError('Supabase is not configured.')
       return
     }
-    const payload = buildProductEditPayload(fields, values, raw)
+    if (imageChoice === 'own' && !photos.some((photo) => photo.role === 'front')) {
+      setError('Add or capture a Card front photograph, or choose the sample image or an image from your library.')
+      return
+    }
+    if (imageChoice === 'library' && !selectedLibraryPhoto) {
+      setError('Choose one of your uploaded Image Library photos first.')
+      return
+    }
+
+    const payload = {
+      ...buildProductEditPayload(fields, values, raw),
+      ...initialPayload,
+    }
+    if (imageChoice === 'sample' && 'image_url' in raw) payload.image_url = null
     if (fields.some((field) => field.key === 'name') && !String(values.name || '').trim()) {
       setError('Card name is required.')
       return
@@ -753,16 +821,34 @@ function ProductEditModal({ product, categories, sets, onClose, onSaved, onBulkU
 
     setBusy(true)
     setError('')
+    let detailsSaved = false
     try {
+      if (imageChoice === 'own' || imageChoice === 'library') await ensurePhotoStorageReady()
       const result = await supabase.from('products').update(payload).eq('id', product.id).select('id').maybeSingle()
       const updateFailure = productUpdateFailure(result)
       if (updateFailure) {
         setError(`Product was not updated: ${updateFailure}`)
         return
       }
+      detailsSaved = true
+
+      if (imageChoice === 'own') {
+        await uploadProductPhotos({ productId: product.id, userId: user.id, photos })
+        await removeLocalPhotos(photos)
+        setPhotos([])
+        photosRef.current = []
+      } else if (imageChoice === 'library') {
+        await attachLibraryPhotoToProduct({
+          productId: product.id,
+          userId: user.id,
+          photo: selectedLibraryPhoto,
+        })
+      }
       onSaved()
     } catch (saveError) {
-      setError(`Product was not updated: ${saveError.message || 'Unexpected error.'}`)
+      setError(detailsSaved
+        ? `Card details were saved, but the selected photo was not linked: ${saveError.message || 'Unexpected error.'} You can retry Save changes without losing your draft.`
+        : `Product was not updated: ${saveError.message || 'Unexpected error.'}`)
     } finally {
       setBusy(false)
     }
@@ -830,7 +916,7 @@ function ProductEditModal({ product, categories, sets, onClose, onSaved, onBulkU
   }
 
   return (
-    <div className="modal-backdrop product-edit-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose() }}>
+    <div className="modal-backdrop product-edit-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) closeEditor() }}>
       <section className="product-edit-modal" role="dialog" aria-modal="true" aria-labelledby="product-edit-title">
         <div className="product-edit-modal__heading">
           <div><p className="eyebrow">PRODUCT MANAGEMENT</p><h2 id="product-edit-title">Edit card details.</h2></div>
@@ -849,19 +935,78 @@ function ProductEditModal({ product, categories, sets, onClose, onSaved, onBulkU
                 {bulkBusy ? 'Saving…' : values.is_bulk ? 'In bulk · Remove' : 'Add to bulk'}
               </button>
             )}
-            <button className="icon-button" type="button" aria-label="Close editor" disabled={busy} onClick={onClose}><X size={18} /></button>
+            <button className="icon-button" type="button" aria-label="Close editor" disabled={busy} onClick={closeEditor}><X size={18} /></button>
           </div>
         </div>
         {fields.some((field) => field.key === 'is_bulk') && (
           <p className="admin-muted product-edit-bulk-hint">Bulk classification is separate from the card category. The Bulk button saves immediately; other edits still require Save changes.</p>
         )}
         {bulkNotice && <div className="success-notice product-edit-bulk-notice" role="status"><Check size={15} /><span>{bulkNotice}</span></div>}
-        <p className="admin-muted">Only fields present in this product row are editable. Bulk classification is separate from the card's actual category and publication status.</p>
+        <p className="admin-muted">Review the catalogue values, correct anything that does not match your physical card, then choose the photo the Archive should show.</p>
         <form className="product-edit-form" onSubmit={submit}>
           {fields.map(renderField)}
+          <section className="product-edit-photo-choice form-field--wide" aria-labelledby="product-edit-photo-title">
+            <div className="product-edit-photo-choice__heading">
+              <p className="eyebrow">CARD PHOTOGRAPH</p>
+              <h3 id="product-edit-photo-title">Choose the image for this product.</h3>
+              <p className="admin-muted">The catalogue sample is a reference image. You can use it, take a fresh photograph, or reuse one of your uploaded Image Library photos.</p>
+            </div>
+            <div className="product-edit-photo-choice__options">
+              {raw.image_url && (
+                <label className={imageChoice === 'keep' ? 'quick-add-image-choice__option is-selected' : 'quick-add-image-choice__option'}>
+                  <input type="radio" name="product-edit-image-choice" checked={imageChoice === 'keep'} onChange={() => setImageChoice('keep')} disabled={busy} />
+                  <span><strong>Keep current product photo</strong><small>Leave the image already attached to this product unchanged.</small></span>
+                </label>
+              )}
+              <label className={imageChoice === 'sample' ? 'quick-add-image-choice__option is-selected' : 'quick-add-image-choice__option'}>
+                <input type="radio" name="product-edit-image-choice" checked={imageChoice === 'sample'} onChange={() => setImageChoice('sample')} disabled={busy || !sampleImage} />
+                <span><strong>Use stock sample photo</strong><small>{sampleImage ? 'Use the catalogue reference image, including any SAMPLE watermark.' : 'This catalogue match does not include a sample image.'}</small></span>
+              </label>
+              {sampleImage && imageChoice === 'sample' && (
+                <div className="product-edit-photo-choice__sample">
+                  <img src={sampleImage} alt={(product.catalogueDraftImageName || product.name) + ' catalogue sample image'} />
+                  <span>Catalogue SAMPLE image selected</span>
+                </div>
+              )}
+              <label className={imageChoice === 'own' ? 'quick-add-image-choice__option is-selected' : 'quick-add-image-choice__option'}>
+                <input type="radio" name="product-edit-image-choice" checked={imageChoice === 'own'} onChange={() => setImageChoice('own')} disabled={busy} />
+                <span><strong>Take a photo or upload from camera</strong><small>Capture the physical card front, or choose an image file from this device.</small></span>
+              </label>
+              {imageChoice === 'own' && <div className="product-edit-photo-choice__studio"><PhotoStudio photos={photos} onPhotosChange={setPhotos} /></div>}
+              <label className={imageChoice === 'library' ? 'quick-add-image-choice__option is-selected' : 'quick-add-image-choice__option'}>
+                <input type="radio" name="product-edit-image-choice" checked={imageChoice === 'library'} onChange={() => setImageChoice('library')} disabled={busy} />
+                <span><strong>Use an image from my Image Library</strong><small>Choose one of the photos you have already uploaded to the administrator Image Library.</small></span>
+              </label>
+              {imageChoice === 'library' && (
+                <div className="product-edit-library-picker">
+                  {libraryLoading && <p className="admin-muted">Loading your uploaded photos…</p>}
+                  {libraryError && <p className="form-error" role="alert">{libraryError}</p>}
+                  {!libraryLoading && !libraryError && libraryPhotos.length === 0 && <p className="admin-muted">No uploaded photos were found in your Image Library.</p>}
+                  {libraryPhotos.length > 0 && (
+                    <div className="product-edit-library-grid">
+                      {libraryPhotos.map((photo) => (
+                        <button
+                          className={selectedLibraryPhoto?.path === photo.path ? 'product-edit-library-photo is-selected' : 'product-edit-library-photo'}
+                          type="button"
+                          key={photo.path}
+                          aria-pressed={selectedLibraryPhoto?.path === photo.path}
+                          disabled={busy}
+                          onClick={() => setSelectedLibraryPhoto(photo)}
+                        >
+                          <img src={photo.url} alt={photo.name || 'Uploaded library photo'} loading="lazy" />
+                          <span>{photo.name || 'Uploaded photo'}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {selectedLibraryPhoto && <p className="admin-muted">Selected: {selectedLibraryPhoto.name || selectedLibraryPhoto.path}</p>}
+                </div>
+              )}
+            </div>
+          </section>
           {error && <p className="form-error form-field--wide" role="alert">{error}</p>}
           <div className="product-edit-modal__actions">
-            <button className="button button--outline" type="button" disabled={busy} onClick={onClose}>Cancel</button>
+            <button className="button button--outline" type="button" disabled={busy} onClick={closeEditor}>Cancel</button>
             <button className="button button--gold" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save changes'} <ArrowRight size={15} /></button>
           </div>
         </form>
