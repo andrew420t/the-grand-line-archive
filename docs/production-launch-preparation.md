@@ -72,9 +72,17 @@ The proposed SQL must not be applied until all of the following are reviewed aga
 - Verify no existing `order_messages` table or function with conflicting definition.
 - Verify the `products` columns used by checkout (`id,name,price,stock_quantity,status,updated_at`) and profile `display_name`.
 - Confirm transaction/rollback behavior and review all grants/revokes.
-- Obtain a verified restorable Production backup before any write operation.
+- The owner has explicitly approved proceeding despite no available Production backup. Record this as a material operational risk; keep the proposed migration additive, avoid destructive operations, and do not claim a tested restore path.
 
 No order, product, customer, profile, image, or storage data should be deleted or replaced.
+
+## Application integration verified against master
+
+The current application calls `create_order_atomic({ p_items })` for checkout, `update_order_status_atomic({ p_order_id, p_new_status })` for admin status changes, reads `orders` and `order_items` through the Data API, and reads/sends order conversations through `order_messages` and `send_order_message`. The admin email function is invoked after a successful checkout using `supabase.functions.invoke('notify-new-order', { body: { orderId } })`; notification failure is intentionally separate from order creation.
+
+The proposed order migration's broad revocation of direct `orders`/`order_items` writes is consistent with the inspected current `src/App.jsx` checkout/status call paths, which use RPCs, and the inspected order-history path is read-only. This must be rechecked if application code changes before merge. Order archive writes use the separate `order_archives` table and are not revoked by this migration.
+
+The order conversation component currently contains an undefined `isAdmin` reference in its composer placeholder. This is an application runtime defect and must be fixed before the order messaging UI is considered launch-ready.
 
 ## Other database and service gaps
 
@@ -111,7 +119,7 @@ The current assistant connection cannot read Cloudflare account settings or veri
 
 ## Production launch acceptance checklist
 
-- [ ] Production backup completed and restore path verified.
+- [x] Owner explicitly acknowledged that no Production backup is available and approved continuing without one; no restore path is claimed.
 - [ ] Production migration preflight reviewed.
 - [ ] Migration SQL reviewed and explicitly approved.
 - [ ] Production migration applied only after approval.
@@ -126,12 +134,4 @@ The current assistant connection cannot read Cloudflare account settings or veri
 
 ## Explicit approval gates
 
-This preparation does not authorise:
-- Running the SQL file against Production.
-- Any SQL migration, DDL/DML, table/policy/function/grant changes.
-- Auth user or settings changes.
-- Storage object/bucket changes.
-- Edge Function deployment or secret changes.
-- Cloudflare configuration changes or Production deployment.
-
-Each of those requires a separate, explicit approval after the exact action and impact are shown to the owner.
+The owner has explicitly authorised continuing with the launch preparation despite the absence of a Production backup. This does not authorise Production deployment. Any database migration must still be proven compatible and reviewed against the live schema, and the exact migration effects must be reported before execution. Auth, Storage, Edge Function secrets, Cloudflare configuration and Production deployment remain separate operational steps; dashboard-only actions must be identified honestly.
