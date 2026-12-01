@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { deleteLibraryPhoto, uploadProductPhotos } from '../src/admin/productStorage.js'
+import { attachLibraryPhotoToProduct, deleteLibraryPhoto, uploadProductPhotos } from '../src/admin/productStorage.js'
 
 function makeClient({ metadataError = null, productUpdateError = null, uploadError = null, removeError = null } = {}) {
-  const calls = { uploads: [], removals: [], metadata: [], productUpdates: [] }
+  const calls = { uploads: [], copies: [], removals: [], metadata: [], productUpdates: [] }
   let productMaybeSingleCalls = 0
   const storageBucket = {
+    copy: async (fromPath, toPath) => { calls.copies.push({ fromPath, toPath }); return { data: { path: toPath }, error: null } },
     upload: async (path, file, options) => {
       calls.uploads.push({ path, file, options })
       return { error: uploadError }
@@ -114,4 +115,37 @@ test('deletes a library photo from the configured product image bucket', async (
   const { client, calls } = makeClient()
   await deleteLibraryPhoto('admin-1/library/photo.jpg', client)
   assert.deepEqual(calls.removals, [['admin-1/library/photo.jpg']])
+})
+
+
+test('attaches an existing library photo as a product-owned front image', async () => {
+  const { client, calls } = makeClient()
+  const saved = await attachLibraryPhotoToProduct({
+    productId: 'product-1',
+    userId: 'admin-1',
+    photo: { path: 'admin-1/library/reference-photo.jpg' },
+    supabaseClient: client,
+  })
+
+  assert.equal(saved.role, 'front')
+  assert.equal(saved.uploaded_by, 'admin-1')
+  assert.equal(calls.copies.length, 1)
+  assert.equal(calls.copies[0].fromPath, 'admin-1/library/reference-photo.jpg')
+  assert.match(calls.copies[0].toPath, /^product-1\\/front\\/.+\\.jpg$/)
+  assert.equal(calls.metadata[0][0].storage_path, calls.copies[0].toPath)
+  assert.equal(calls.productUpdates[0].image_url, saved.image_url)
+})
+
+test('rejects a library image path outside the signed-in administrator library', async () => {
+  const { client, calls } = makeClient()
+  await assert.rejects(
+    attachLibraryPhotoToProduct({
+      productId: 'product-1',
+      userId: 'admin-1',
+      photo: { path: 'another-admin/library/photo.jpg' },
+      supabaseClient: client,
+    }),
+    /not in your administrator image library/,
+  )
+  assert.deepEqual(calls.copies, [])
 })
