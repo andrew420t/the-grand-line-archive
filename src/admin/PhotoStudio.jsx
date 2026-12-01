@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, ImagePlus, RotateCw, Upload, X } from 'lucide-react'
+import { Camera, Crop, ImagePlus, RotateCw, ScanLine, Upload, X } from 'lucide-react'
 
 const photoRoles = [
   ['front', 'Card front'],
@@ -10,15 +10,95 @@ const photoRoles = [
 const newPhotoId = () =>
   globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`
 
-export default function PhotoStudio({ photos, onPhotosChange }) {
+async function imageFromFile(file) {
+  const url = URL.createObjectURL(file)
+  try {
+    return await new Promise((resolve, reject) => {
+      const image = new Image()
+      image.onload = () => resolve(image)
+      image.onerror = () => reject(new Error('The photograph could not be opened for cropping.'))
+      image.src = url
+    })
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+async function rotatePhotoFile(file, rotation) {
+  if (!rotation) return file
+  const image = await imageFromFile(file)
+  const sideways = rotation === 90 || rotation === 270
+  const canvas = document.createElement('canvas')
+  canvas.width = sideways ? image.height : image.width
+  canvas.height = sideways ? image.width : image.height
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('Image editing is unavailable in this browser.')
+  context.translate(canvas.width / 2, canvas.height / 2)
+  context.rotate(rotation * Math.PI / 180)
+  context.drawImage(image, -image.width / 2, -image.height / 2)
+  const blob = await new Promise((resolve, reject) => canvas.toBlob(
+    (value) => value ? resolve(value) : reject(new Error('Could not rotate the photograph.')),
+    'image/jpeg',
+    0.96,
+  ))
+  return new File([blob], file.name.replace(/\\.[^.]+$/, '') + '-rotated.jpg', { type: 'image/jpeg' })
+}
+
+function getNumberFrameCrop(video, preview, frame, zoom, hardwareZoom) {
+  if (!video?.videoWidth || !video?.videoHeight || !preview || !frame) return null
+  const p = preview.getBoundingClientRect()
+  const f = frame.getBoundingClientRect()
+  if (!p.width || !p.height) return null
+  const fit = Math.min(p.width / video.videoWidth, p.height / video.videoHeight)
+  const renderedWidth = video.videoWidth * fit
+  const renderedHeight = video.videoHeight * fit
+  const scale = hardwareZoom ? 1 : Math.max(1, zoom)
+  const renderedLeft = p.width / 2 + ((p.width - renderedWidth) / 2 - p.width / 2) * scale
+  const renderedTop = p.height / 2 + ((p.height - renderedHeight) / 2 - p.height / 2) * scale
+  const displayedWidth = renderedWidth * scale
+  const displayedHeight = renderedHeight * scale
+  const left = f.left - p.left
+  const top = f.top - p.top
+  const x = (left - renderedLeft) / displayedWidth
+  const y = (top - renderedTop) / displayedHeight
+  const width = f.width / displayedWidth
+  const height = f.height / displayedHeight
+  const crop = {
+    x: Math.max(0, Math.min(1, x)),
+    y: Math.max(0, Math.min(1, y)),
+    width: Math.max(0, Math.min(1, x + width) - Math.max(0, x)),
+    height: Math.max(0, Math.min(1, y + height) - Math.max(0, y)),
+  }
+  if (crop.width < 0.03 || crop.height < 0.03 || x < -0.02 || y < -0.02 || x + width > 1.02 || y + height > 1.02) return null
+  return {
+    x: Math.round(crop.x * video.videoWidth),
+    y: Math.round(crop.y * video.videoHeight),
+    width: Math.max(1, Math.round(crop.width * video.videoWidth)),
+    height: Math.max(1, Math.round(crop.height * video.videoHeight)),
+  }
+}
+
+export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerRequested = () => {} }) {
   const [cameraActive, setCameraActive] = useState(false)
   const [facingMode, setFacingMode] = useState('environment')
   const [selectedRole, setSelectedRole] = useState('front')
   const [cameraError, setCameraError] = useState('')
   const [notice, setNotice] = useState('')
   const [isCapturing, setIsCapturing] = useState(false)
+  const [cameraMode, setCameraMode] = useState('photo')
+  const [cameraZoom, setCameraZoom] = useState(1)
+  const [cameraZoomRange, setCameraZoomRange] = useState({ min: 1, max: 4 })
+  const [cameraZoomSupported, setCameraZoomSupported] = useState(false)
+  const [cropEditor, setCropEditor] = useState(null)
+  const [cropSelection, setCropSelection] = useState({ x: 12, y: 12, width: 76, height: 76 })
+  const [cropError, setCropError] = useState('')
   const videoRef = useRef(null)
+  const previewRef = useRef(null)
+  const numberFrameRef = useRef(null)
+  const cameraTrackRef = useRef(null)
   const inputRef = useRef(null)
+  const cropPreviewRef = useRef(null)
+  const cropDragRef = useRef(null)
   const captureLock = useRef(false)
 
   useEffect(() => {
@@ -44,6 +124,17 @@ export default function PhotoStudio({ photos, onPhotosChange }) {
           stream.getTracks().forEach((track) => track.stop())
           return
         }
+        cameraTrackRef.current = stream.getVideoTracks()[0] || null
+        const capabilities = cameraTrackRef.current?.getCapabilities?.()
+        if (capabilities?.zoom && Number.isFinite(capabilities.zoom.max) && capabilities.zoom.max > capabilities.zoom.min) {
+          setCameraZoomRange({ min: capabilities.zoom.min, max: capabilities.zoom.max })
+          setCameraZoom(capabilities.zoom.min)
+          setCameraZoomSupported(true)
+        } else {
+          setCameraZoomRange({ min: 1, max: 4 })
+          setCameraZoom(1)
+          setCameraZoomSupported(false)
+        }
         if (videoElement) {
           videoElement.srcObject = stream
           await videoElement.play()
@@ -67,10 +158,19 @@ export default function PhotoStudio({ photos, onPhotosChange }) {
       active = false
       stream?.getTracks().forEach((track) => track.stop())
       if (videoElement) videoElement.srcObject = null
+      cameraTrackRef.current = null
     }
   }, [cameraActive, facingMode])
 
-  const addFiles = (fileList) => {
+  useEffect(() => {
+    if (!cameraActive || !cameraZoomSupported || !cameraTrackRef.current) return
+    cameraTrackRef.current.applyConstraints({ advanced: [{ zoom: cameraZoom }] }).catch(() => {
+      setCameraZoomSupported(false)
+      setCameraZoomRange({ min: 1, max: 4 })
+    })
+  }, [cameraActive, cameraZoom, cameraZoomSupported])
+
+  const addFiles = (fileList, options = {}) => {
     if (!fileList.length) return
     const imageFiles = [...fileList].filter((file) => file.type.startsWith('image/'))
     const rejectedCount = fileList.length - imageFiles.length
@@ -83,11 +183,21 @@ export default function PhotoStudio({ photos, onPhotosChange }) {
       return
     }
 
-    onPhotosChange((current) => [
-      ...current,
+    onPhotosChange((current) => {
+      const replaced = options.replaceRole
+        ? current.filter((photo) => photo.role !== options.replaceRole)
+        : current
+      if (options.replaceRole) {
+        current.filter((photo) => photo.role === options.replaceRole).forEach((photo) => {
+          if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl)
+        })
+      }
+      return [
+      ...replaced,
       ...accepted.map((file, index) => {
-        const role =
-          index === 0 && !current.some((photo) => photo.role === selectedRole)
+        const role = options.roleOverride && index === 0
+          ? options.roleOverride
+          : index === 0 && !replaced.some((photo) => photo.role === selectedRole)
             ? selectedRole
             : 'detail'
         return {
@@ -98,9 +208,11 @@ export default function PhotoStudio({ photos, onPhotosChange }) {
           role,
           rotation: 0,
           cropToCard: false,
+          numberCrop: Boolean(options.numberCrop && index === 0),
         }
       }),
-    ])
+    ]
+    })
     setNotice(accepted.length + ' photograph' + (accepted.length === 1 ? '' : 's') + ' ready for review.')
     const skippedMessages = []
     if (rejectedCount) skippedMessages.push(rejectedCount + ' non-image file' + (rejectedCount === 1 ? ' was' : 's were') + ' skipped.')
@@ -120,11 +232,26 @@ export default function PhotoStudio({ photos, onPhotosChange }) {
     setCameraError('')
     try {
       const canvas = document.createElement('canvas')
-      canvas.width = video.videoWidth
-      canvas.height = video.videoHeight
+      const numberCrop = cameraMode === 'number'
+        ? getNumberFrameCrop(video, previewRef.current, numberFrameRef.current, cameraZoom, cameraZoomSupported)
+        : null
+      if (cameraMode === 'number' && !numberCrop) {
+        throw new Error('Keep the complete card number inside the gold camera rectangle. If the frame is outside the camera image, reduce zoom.')
+      }
+      if (numberCrop) {
+        canvas.width = numberCrop.width
+        canvas.height = numberCrop.height
+      } else {
+        canvas.width = video.videoWidth
+        canvas.height = video.videoHeight
+      }
       const context = canvas.getContext('2d')
       if (!context) throw new Error('Image capture is unavailable in this browser.')
-      context.drawImage(video, 0, 0, canvas.width, canvas.height)
+      if (numberCrop) {
+        context.drawImage(video, numberCrop.x, numberCrop.y, numberCrop.width, numberCrop.height, 0, 0, canvas.width, canvas.height)
+      } else {
+        context.drawImage(video, 0, 0, canvas.width, canvas.height)
+      }
       const blob = await new Promise((resolve, reject) => {
         canvas.toBlob(
           (captured) => captured
@@ -137,7 +264,14 @@ export default function PhotoStudio({ photos, onPhotosChange }) {
       const file = new File([blob], `card-${selectedRole}-${Date.now()}.jpg`, {
         type: 'image/jpeg',
       })
-      addFiles([file])
+      if (cameraMode === 'number') {
+        addFiles([file], { roleOverride: 'front', replaceRole: 'front', numberCrop: true })
+        setCameraActive(false)
+        onNumberScannerRequested()
+        setNotice('Card-number photo captured. The number-only scanner is ready above.')
+      } else {
+        addFiles([file])
+      }
     } catch (error) {
       setCameraError(error.message)
     } finally {
@@ -157,10 +291,102 @@ export default function PhotoStudio({ photos, onPhotosChange }) {
     )
   }
 
-  const toggleCamera = () => {
+  const toggleCamera = (mode = 'photo') => {
     setCameraError('')
     setNotice('')
-    setCameraActive((active) => !active)
+    if (cameraActive && cameraMode === mode) {
+      setCameraActive(false)
+      return
+    }
+    setCameraMode(mode)
+    setCameraZoom(1)
+    setCameraActive(true)
+    if (mode === 'number') onNumberScannerRequested()
+  }
+
+  const openCropEditor = async (photo) => {
+    setCropError('')
+    try {
+      const rotatedFile = await rotatePhotoFile(photo.file, photo.rotation || 0)
+      const previewUrl = URL.createObjectURL(rotatedFile)
+      setCropEditor({ photoId: photo.id, file: rotatedFile, previewUrl })
+      setCropSelection({ x: 8, y: 8, width: 84, height: 84 })
+    } catch (error) {
+      setCropError(error.message)
+    }
+  }
+
+  const updateCropSelection = (event, finish = false) => {
+    const bounds = cropPreviewRef.current?.getBoundingClientRect()
+    const start = cropDragRef.current
+    if (!bounds || !start) return
+    const point = {
+      x: Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)),
+      y: Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height)),
+    }
+    setCropSelection({
+      x: Math.min(start.x, point.x) * 100,
+      y: Math.min(start.y, point.y) * 100,
+      width: Math.abs(point.x - start.x) * 100,
+      height: Math.abs(point.y - start.y) * 100,
+    })
+    if (finish) cropDragRef.current = null
+  }
+
+  const startCropSelection = (event) => {
+    if (!cropEditor) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    const bounds = cropPreviewRef.current?.getBoundingClientRect()
+    if (!bounds) return
+    cropDragRef.current = {
+      x: Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)),
+      y: Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height)),
+    }
+    setCropSelection({ x: cropDragRef.current.x * 100, y: cropDragRef.current.y * 100, width: 0, height: 0 })
+  }
+
+  const closeCropEditor = () => {
+    if (cropEditor?.previewUrl) URL.revokeObjectURL(cropEditor.previewUrl)
+    setCropEditor(null)
+    setCropError('')
+    cropDragRef.current = null
+  }
+
+  const applyPhotoCrop = async () => {
+    if (!cropEditor) return
+    const image = await imageFromFile(cropEditor.file)
+    const x = Math.round(image.width * cropSelection.x / 100)
+    const y = Math.round(image.height * cropSelection.y / 100)
+    const width = Math.round(image.width * cropSelection.width / 100)
+    const height = Math.round(image.height * cropSelection.height / 100)
+    if (width < 32 || height < 32 || cropSelection.width < 2 || cropSelection.height < 2) {
+      setCropError('Select a larger crop area. The selected area must be at least 32 pixels in each direction.')
+      return
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d')
+    if (!context) {
+      setCropError('Image cropping is unavailable in this browser.')
+      return
+    }
+    context.drawImage(image, x, y, width, height, 0, 0, width, height)
+    const blob = await new Promise((resolve, reject) => canvas.toBlob(
+      (value) => value ? resolve(value) : reject(new Error('Could not create the cropped photograph.')),
+      'image/jpeg',
+      0.96,
+    ))
+    const file = new File([blob], cropEditor.file.name.replace(/\\.[^.]+$/, '') + '-crop.jpg', { type: 'image/jpeg' })
+    const previewUrl = URL.createObjectURL(file)
+    const oldPhoto = photos.find((photo) => photo.id === cropEditor.photoId)
+    if (oldPhoto?.previewUrl) URL.revokeObjectURL(oldPhoto.previewUrl)
+    onPhotosChange((current) => current.map((photo) => photo.id === cropEditor.photoId
+      ? { ...photo, file, previewUrl, name: file.name, rotation: 0, cropToCard: false, numberCrop: false }
+      : photo))
+    closeCropEditor()
+    setNotice('Cropped photograph applied. The original upload has not been overwritten.')
   }
 
   return (
@@ -173,8 +399,11 @@ export default function PhotoStudio({ photos, onPhotosChange }) {
           </select>
         </label>
         <div className="photo-studio__actions">
-          <button className="button button--outline" type="button" onClick={toggleCamera}>
-            <Camera size={15} /> {cameraActive ? 'Close camera' : 'Open camera'}
+          <button className="button button--outline" type="button" onClick={() => toggleCamera('photo')}>
+            <Camera size={15} /> {cameraActive && cameraMode === 'photo' ? 'Close camera' : 'Open camera'}
+          </button>
+          <button className="button button--gold" type="button" onClick={() => toggleCamera('number')}>
+            <ScanLine size={15} /> Camera card-number scanner
           </button>
           <button className="button button--outline" type="button" onClick={() => inputRef.current?.click()}>
             <Upload size={15} /> Upload photographs
@@ -194,13 +423,31 @@ export default function PhotoStudio({ photos, onPhotosChange }) {
       </div>
 
       {cameraActive && (
-        <div className="camera-panel">
-          <div className="camera-preview">
-            <video ref={videoRef} autoPlay muted playsInline />
-            <span className="camera-frame" aria-hidden="true" />
+        <div className={`camera-panel ${cameraMode === 'number' ? 'camera-panel--number' : ''}`}>
+          <div className={`camera-preview ${cameraMode === 'number' ? 'camera-preview--number' : ''}`} ref={previewRef}>
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              playsInline
+              style={{ transform: cameraZoomSupported ? 'none' : `scale(${cameraZoom})`, transformOrigin: 'center center' }}
+            />
+            {cameraMode === 'number'
+              ? <span className="camera-number-frame" ref={numberFrameRef} aria-hidden="true" />
+              : <span className="camera-frame" aria-hidden="true" />}
           </div>
           <div className="camera-controls">
-            <span>Live camera preview · {facingMode === 'environment' ? 'rear camera' : 'front camera'}</span>
+            <span>
+              {cameraMode === 'number' ? 'Card-number camera · keep the full OP/EB-XXX number inside the gold rectangle' : 'Live camera preview'}
+              {' · '}{facingMode === 'environment' ? 'rear camera' : 'front camera'}
+              {cameraMode === 'number' && !cameraZoomSupported ? ' · digital zoom fallback' : ''}
+            </span>
+            {cameraMode === 'number' && (
+              <label className="camera-zoom-control">
+                <span>Camera zoom · {cameraZoom.toFixed(1)}×</span>
+                <input type="range" min={cameraZoomRange.min} max={cameraZoomRange.max} step="0.1" value={cameraZoom} onChange={(event) => setCameraZoom(Number(event.target.value))} />
+              </label>
+            )}
             <div>
               <button
                 className="button button--outline"
@@ -210,11 +457,46 @@ export default function PhotoStudio({ photos, onPhotosChange }) {
                 Switch camera
               </button>
               <button className="button button--gold" type="button" disabled={isCapturing} onClick={capturePhoto}>
-                <Camera size={15} /> {isCapturing ? 'Capturing…' : 'Capture photograph'}
+                <Camera size={15} /> {isCapturing ? 'Capturing…' : cameraMode === 'number' ? 'Capture card number' : 'Capture photograph'}
               </button>
             </div>
           </div>
         </div>
+      )}
+
+      {cropEditor && (
+        <section className="photo-crop-editor" aria-label="Manual photo crop editor">
+          <div className="photo-crop-editor__heading">
+            <div>
+              <p className="eyebrow"><Crop size={13} /> MANUAL PHOTO CROP</p>
+              <h4>Drag around the part of the photo to keep</h4>
+              <p>Move your finger from one corner to the opposite corner. The selected area becomes a new high-quality image used by the scanner.</p>
+            </div>
+            <button className="button button--quiet" type="button" onClick={closeCropEditor}><X size={14} /> Cancel</button>
+          </div>
+          <div
+            className="photo-crop-editor__preview"
+            ref={cropPreviewRef}
+            onPointerDown={startCropSelection}
+            onPointerMove={(event) => updateCropSelection(event)}
+            onPointerUp={(event) => updateCropSelection(event, true)}
+            onPointerCancel={() => { cropDragRef.current = null }}
+            role="group"
+            aria-label="Draw the manual crop rectangle"
+          >
+            <img src={cropEditor.previewUrl} alt="Photograph being cropped" draggable="false" />
+            <div className="photo-crop-editor__shade" style={{ top: 0, left: 0, right: 0, height: cropSelection.y + '%' }} />
+            <div className="photo-crop-editor__shade" style={{ top: cropSelection.y + '%', left: 0, width: cropSelection.x + '%', height: cropSelection.height + '%' }} />
+            <div className="photo-crop-editor__shade" style={{ top: cropSelection.y + '%', right: 0, width: (100 - cropSelection.x - cropSelection.width) + '%', height: cropSelection.height + '%' }} />
+            <div className="photo-crop-editor__shade" style={{ top: (cropSelection.y + cropSelection.height) + '%', left: 0, right: 0, bottom: 0 }} />
+            <div className="photo-crop-editor__selection" style={{ left: cropSelection.x + '%', top: cropSelection.y + '%', width: cropSelection.width + '%', height: cropSelection.height + '%' }} />
+          </div>
+          {cropError && <p className="form-error" role="alert">{cropError}</p>}
+          <div className="photo-crop-editor__actions">
+            <button className="button button--outline" type="button" onClick={() => setCropSelection({ x: 0, y: 0, width: 100, height: 100 })}>Select full photo</button>
+            <button className="button button--gold" type="button" onClick={applyPhotoCrop}>Apply crop</button>
+          </div>
+        </section>
       )}
 
       {cameraError && <p className="form-error photo-message" role="alert">{cameraError}</p>}
@@ -254,11 +536,11 @@ export default function PhotoStudio({ photos, onPhotosChange }) {
                   <button type="button" onClick={() => updatePhoto(photo.id, { rotation: (photo.rotation + 270) % 360 })} aria-label={`Rotate ${photo.name} left`}><RotateCw size={14} className="rotate-left" /> Left</button>
                   <button type="button" onClick={() => updatePhoto(photo.id, { rotation: (photo.rotation + 90) % 360 })} aria-label={`Rotate ${photo.name} right`}><RotateCw size={14} /> Right</button>
                   <button
-                    className={photo.cropToCard ? 'is-selected' : ''}
+                    className={cropEditor?.photoId === photo.id ? 'is-selected' : ''}
                     type="button"
-                    onClick={() => updatePhoto(photo.id, { cropToCard: !photo.cropToCard })}
+                    onClick={() => openCropEditor(photo)}
                   >
-                    {photo.cropToCard ? 'Card crop' : 'Crop to card'}
+                    <Crop size={12} /> Crop photo
                   </button>
                 </div>
               </div>
