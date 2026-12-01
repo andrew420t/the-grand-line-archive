@@ -107,6 +107,7 @@ export default function AdminDashboard({
   }, [])
   const [scanFields, setScanFields] = useState(blankScanFields)
   const [scanVersion, setScanVersion] = useState(0)
+  const [scanMode, setScanMode] = useState('full-card')
   const [rawText, setRawText] = useState('')
 
   const addReferenceCardToStock = (referenceCard) => {
@@ -248,12 +249,14 @@ export default function AdminDashboard({
             setPhotos((current) => current.filter((photo) => !uploadedIds.has(photo.id)))
             setScanFields(blankScanFields())
             setScanVersion((current) => current + 1)
+            setScanMode('full-card')
             setRawText('')
             onRefreshProducts()
           }}
           onResetScan={() => {
             setScanFields(blankScanFields())
             setScanVersion((current) => current + 1)
+            setScanMode('full-card')
             setRawText('')
           }}
         />
@@ -274,6 +277,8 @@ export default function AdminDashboard({
           setFields={setScanFields}
           rawText={rawText}
           setRawText={setRawText}
+          scanMode={scanMode}
+          onScanModeChange={setScanMode}
           onContinue={() => {
             setScanVersion((current) => current + 1)
             setActiveSection('add-stock')
@@ -281,7 +286,7 @@ export default function AdminDashboard({
         />
         <div className="admin-photo-workspace">
           <div className="admin-photo-workspace__heading"><p className="eyebrow">01 · CARD PHOTOGRAPH</p><h3>Capture or upload the card before scanning.</h3></div>
-          <PhotoStudio photos={photos} onPhotosChange={setPhotos} />
+          <PhotoStudio photos={photos} onPhotosChange={setPhotos} onNumberScannerRequested={() => setScanMode('number-only')} />
         </div>
       </div>
 
