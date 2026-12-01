@@ -7,7 +7,7 @@ import {
   listLibraryPhotos,
   uploadProductPhotos,
 } from './productStorage'
-import { buildNewProductPayload, buildQuickAddFieldUpdate, classifyPrintingDuplicate, EXTENDED_CARD_COLUMNS, PRODUCT_STATUS, resolveSetIdForCode } from './productSchema'
+import { buildNewProductPayload, buildQuickAddFieldUpdate, classifyPrintingDuplicate, EXTENDED_CARD_COLUMNS, resolveSetIdForCode } from './productSchema'
 import { supabase } from '../lib/supabase'
 import { findCatalogueSearchMatches, catalogueMatchToForm, saveCatalogueOverride } from './cardCatalogue'
 import CatalogueMatchCard from './CatalogueMatchCard'
@@ -458,8 +458,7 @@ export default function QuickAddPanel({
       }
 
       if (photosForThisProduct.length) await ensurePhotoStorageReady()
-      const payload = buildNewProductPayload(form, resolvedSetId, extendedColumnsReady)
-      payload.status = postToArchive ? PRODUCT_STATUS.PUBLIC : PRODUCT_STATUS.PRIVATE
+      const payload = buildNewProductPayload(form, resolvedSetId, extendedColumnsReady, postToArchive)
       // The payload already contains its UUID. Do not request the inserted
       // row back: INSERT ... RETURNING unnecessarily requires the new row to
       // pass a SELECT policy as well as the INSERT policy.
