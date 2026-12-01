@@ -363,6 +363,42 @@ REVOKE ALL ON FUNCTION public.update_order_status_atomic(uuid, text) FROM PUBLIC
 REVOKE ALL ON FUNCTION public.update_order_status_atomic(uuid, text) FROM anon;
 GRANT EXECUTE ON FUNCTION public.update_order_status_atomic(uuid, text) TO authenticated;
 
+-- Remove the duplicate public SELECT policy: authenticated customers are
+-- already covered by the authenticated ownership policy; anonymous users
+-- cannot satisfy auth.uid() = user_id.
+DROP POLICY IF EXISTS "Users can view their own orders" ON public.orders;
+
+-- Cache auth.uid() once per statement rather than once per candidate row.
+ALTER POLICY "Customers view own orders" ON public.orders
+  USING ((SELECT auth.uid()) = user_id);
+ALTER POLICY "Users can create their own orders" ON public.orders
+  WITH CHECK ((SELECT auth.uid()) = user_id);
+ALTER POLICY "Customers view own order items" ON public.order_items
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM public.orders AS o
+      WHERE o.id = order_items.order_id
+        AND o.user_id = (SELECT auth.uid())
+    )
+  );
+ALTER POLICY "Users can send messages" ON public.messages
+  WITH CHECK ((SELECT auth.uid()) = user_id);
+ALTER POLICY "Users can view their own messages" ON public.messages
+  USING ((SELECT auth.uid()) = user_id);
+ALTER POLICY "Users view own profile" ON public.profiles
+  USING ((SELECT auth.uid()) = id);
+ALTER POLICY "Users update own profile" ON public.profiles
+  USING ((SELECT auth.uid()) = id)
+  WITH CHECK ((SELECT auth.uid()) = id);
+
+-- is_admin() is required by authenticated RLS policies but not by anon.
+-- handle_new_user() is a trigger function, not a client RPC.
+REVOKE EXECUTE ON FUNCTION public.is_admin() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.handle_new_user() TO service_role;
+
 -- The customer/admin conversation is accessed only through RLS SELECT and
 -- the sender-validated send_order_message RPC. Existing legacy messages table
 -- remains untouched.
