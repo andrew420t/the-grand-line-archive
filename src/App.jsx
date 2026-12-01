@@ -42,6 +42,7 @@ import AccountPage from './account/AccountPage'
 import WantedPosterAvatar from './account/WantedPosterAvatar'
 import { ForgotEmailPage, ForgotPasswordPage, ResetPasswordPage } from './account/AccountRecoveryPages'
 import { findPrimaryCatalogueMatch } from './admin/cardCatalogue'
+import { getCatalogueImageCandidates } from './admin/catalogueImageCandidates.js'
 import { hasSupabaseConfig, isPreviewBuild, supabase } from './lib/supabase'
 import { isDedicatedPreviewSupabaseProject } from './lib/supabaseConfig.js'
 import { DEFAULT_SITE_SETTINGS, normalizeSiteSettings } from './siteSettings'
@@ -77,17 +78,16 @@ const readCart = () => {
 
 function ProductImage({ product, className = '' }) {
   const [failed, setFailed] = useState(false)
-  const [referenceImage, setReferenceImage] = useState('')
-  const [referenceFailed, setReferenceFailed] = useState(false)
+  const [referenceImages, setReferenceImages] = useState([])
+  const [referenceIndex, setReferenceIndex] = useState(0)
   const storedReferenceImage = product.raw?.catalogue_reference_image_url || product.raw?.reference_image_url || ''
 
   useEffect(() => {
     let active = true
-    // Reset image error state when the displayed product/identity changes;
-    // otherwise a prior failed image can suppress the next product's image.
+    // Reset the stock image and every reference candidate when product identity changes.
     setFailed(false)
-    setReferenceFailed(false)
-    setReferenceImage(storedReferenceImage)
+    setReferenceIndex(0)
+    setReferenceImages(getCatalogueImageCandidates(null, storedReferenceImage))
     if (!product.raw?.card_number) {
       return () => { active = false }
     }
@@ -97,13 +97,25 @@ function ProductImage({ product, className = '' }) {
       setCode: product.raw.set_code || product.setCode || '',
       variantLabel: product.raw.variant_label || '',
     })
-      .then((match) => { if (active) setReferenceImage(match?.imageUrl || storedReferenceImage) })
-      .catch(() => { if (active) setReferenceImage(storedReferenceImage) })
+      .then((match) => {
+        if (active) {
+          setReferenceImages(getCatalogueImageCandidates(match, storedReferenceImage))
+          setReferenceIndex(0)
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setReferenceImages(getCatalogueImageCandidates(null, storedReferenceImage))
+          setReferenceIndex(0)
+        }
+      })
     return () => { active = false }
-  }, [product.image, product.raw?.card_number, product.raw?.language, product.raw?.catalogue_printing_key, product.raw?.reference_printing_key, product.raw?.catalogue_match_id, product.raw?.reference_match_id, product.raw?.catalogue_reference_image_url, product.raw?.reference_image_url, product.raw?.set_code, product.raw?.variant_label, product.setCode])
+  }, [product.id, product.image, product.raw?.card_number, product.raw?.language, product.raw?.catalogue_printing_key, product.raw?.reference_printing_key, product.raw?.catalogue_match_id, product.raw?.reference_match_id, product.raw?.catalogue_reference_image_url, product.raw?.reference_image_url, product.raw?.set_code, product.raw?.variant_label, product.setCode])
 
-  const displayImage = product.image && !failed ? product.image
-    : referenceImage && !referenceFailed ? referenceImage : ''
+  const displayImage = product.image && !failed
+    ? product.image
+    : referenceImages[referenceIndex] || ''
+
   if (!displayImage) {
     return (
       <div className={`product-image product-image--empty ${className}`}>
@@ -117,12 +129,15 @@ function ProductImage({ product, className = '' }) {
     <img
       className={`product-image ${className}`}
       src={displayImage}
-      alt={product.name + (displayImage === referenceImage ? ' · catalogue reference image' : '')}
+      alt={product.name + (displayImage === product.image ? ' stock photograph' : ' · catalogue reference image')}
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => {
-        if (displayImage === product.image) setFailed(true)
-        else setReferenceFailed(true)
+        if (displayImage === product.image && !failed) {
+          setFailed(true)
+        } else {
+          setReferenceIndex((current) => current + 1)
+        }
       }}
     />
   )

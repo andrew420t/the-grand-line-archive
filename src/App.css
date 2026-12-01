@@ -2010,8 +2010,14 @@ h2 em {
     border-color: var(--gold-light);
   }
 
-  .account-button .wanted-avatar {
+  .account-button .wanted-avatar,
+  .header-actions .account-button > .wanted-avatar {
+    display: inline-flex !important;
+    visibility: visible;
+    opacity: 1;
+    flex: 0 0 29px;
     width: 29px;
+    min-width: 29px;
     height: 34px;
   }
 
@@ -5788,6 +5794,8 @@ h2 em {
 
 /* Account dashboard, wanted poster profile and private support inbox */
 .wanted-avatar {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   flex: 0 0 auto;
   overflow: hidden;
@@ -5800,6 +5808,9 @@ h2 em {
 }
 
 .wanted-avatar img {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
@@ -5831,6 +5842,9 @@ h2 em {
 }
 
 .wanted-avatar__fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
   display: flex;
   width: 100%;
   height: 100%;

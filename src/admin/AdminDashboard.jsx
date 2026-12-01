@@ -32,6 +32,7 @@ import {
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { findPrimaryCatalogueMatch } from './cardCatalogue'
+import { getCatalogueImageCandidates } from './catalogueImageCandidates.js'
 import { CARD_FIELDS } from './cardParser'
 import { attachLibraryPhotoToProduct, ensurePhotoStorageReady, getProductImagePaths, listLibraryPhotos, removeLocalPhotos, removeStoredPhotos, uploadProductPhotos } from './productStorage'
 import CardScanner from './CardScanner'
@@ -379,17 +380,16 @@ function Metric({ icon: Icon, label, value }) {
 
 function InventoryProductImage({ product }) {
   const raw = product.raw || {}
-  const [referenceImage, setReferenceImage] = useState(
-    raw.catalogue_reference_image_url || raw.reference_image_url || '',
-  )
+  const storedReferenceImage = raw.catalogue_reference_image_url || raw.reference_image_url || ''
+  const [referenceImages, setReferenceImages] = useState(() => getCatalogueImageCandidates(null, storedReferenceImage))
+  const [referenceIndex, setReferenceIndex] = useState(0)
   const [stockImageFailed, setStockImageFailed] = useState(false)
-  const [referenceImageFailed, setReferenceImageFailed] = useState(false)
 
   useEffect(() => {
     let active = true
     setStockImageFailed(false)
-    setReferenceImageFailed(false)
-    setReferenceImage(raw.catalogue_reference_image_url || raw.reference_image_url || '')
+    setReferenceImages(getCatalogueImageCandidates(null, storedReferenceImage))
+    setReferenceIndex(0)
 
     if (!raw.card_number) return () => { active = false }
 
@@ -400,15 +400,22 @@ function InventoryProductImage({ product }) {
       variantLabel: raw.variant_label || '',
     })
       .then((match) => {
-        if (active && match?.imageUrl) setReferenceImage(match.imageUrl)
+        if (active) {
+          setReferenceImages(getCatalogueImageCandidates(match, storedReferenceImage))
+          setReferenceIndex(0)
+        }
       })
       .catch(() => {
-        // A saved reference URL remains usable if the catalogue lookup is unavailable.
+        if (active) {
+          setReferenceImages(getCatalogueImageCandidates(null, storedReferenceImage))
+          setReferenceIndex(0)
+        }
       })
 
     return () => { active = false }
   }, [
     product.id,
+    product.image,
     product.setCode,
     raw.card_number,
     raw.language,
@@ -423,14 +430,20 @@ function InventoryProductImage({ product }) {
   ])
 
   const displayStockImage = product.image && !stockImageFailed
-  const displayReferenceImage = !displayStockImage && referenceImage && !referenceImageFailed
+  const displayReferenceImage = !displayStockImage ? referenceImages[referenceIndex] || '' : ''
 
   return (
     <div className="inventory-item__photo">
       {displayStockImage ? (
         <img src={product.image} alt={product.name + ' stock photograph'} loading="lazy" onError={() => setStockImageFailed(true)} />
       ) : displayReferenceImage ? (
-        <img src={referenceImage} alt={product.name + ' catalogue sample reference'} loading="lazy" referrerPolicy="no-referrer" onError={() => setReferenceImageFailed(true)} />
+        <img
+          src={displayReferenceImage}
+          alt={product.name + ' catalogue sample reference'}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setReferenceIndex((current) => current + 1)}
+        />
       ) : (
         <Image size={22} />
       )}
