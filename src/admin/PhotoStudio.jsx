@@ -79,6 +79,9 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
   const [cameraZoom, setCameraZoom] = useState(1)
   const [cameraZoomRange, setCameraZoomRange] = useState({ min: 1, max: 4 })
   const [cameraZoomSupported, setCameraZoomSupported] = useState(false)
+  const [cameraDiagnostics, setCameraDiagnostics] = useState(null)
+  const [focusStatus, setFocusStatus] = useState('Waiting for camera')
+  const [lastCaptureInfo, setLastCaptureInfo] = useState('')
   const [cropEditor, setCropEditor] = useState(null)
   const [cropSelection, setCropSelection] = useState({ x: 12, y: 12, width: 76, height: 76 })
   const [cropError, setCropError] = useState('')
@@ -121,11 +124,8 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
         }
         cameraTrackRef.current = stream.getVideoTracks()[0] || null
         const capabilities = cameraTrackRef.current?.getCapabilities?.()
-        // Prefer continuous autofocus on devices that expose it. Unsupported
-        // focus controls are ignored so camera startup remains cross-browser.
-        if (capabilities?.focusMode?.includes?.('continuous')) {
-          cameraTrackRef.current.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {})
-        }
+        // Apply focus only after the video is playing below. Some mobile
+        // browsers silently ignore constraints issued before the camera is live.
         if (capabilities?.zoom && Number.isFinite(capabilities.zoom.max) && capabilities.zoom.max > capabilities.zoom.min) {
           setCameraZoomRange({ min: capabilities.zoom.min, max: capabilities.zoom.max })
           setCameraZoom(capabilities.zoom.min)
@@ -139,6 +139,32 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
           videoElement.srcObject = stream
           await videoElement.play()
         }
+        if (!active) return
+        const track = cameraTrackRef.current
+        let appliedFocus = 'Device autofocus (browser does not expose focus controls)'
+        if (track && capabilities?.focusMode?.includes?.('continuous')) {
+          try {
+            await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] })
+            appliedFocus = 'Continuous autofocus requested'
+          } catch {
+            appliedFocus = 'Device autofocus (continuous mode request unavailable)'
+          }
+        } else if (capabilities?.focusMode?.length) {
+          appliedFocus = `Supported focus: ${capabilities.focusMode.join(', ')}`
+        }
+        setFocusStatus(appliedFocus)
+        // Let the camera settle after its first focus request before capture.
+        await new Promise((resolve) => setTimeout(resolve, 450))
+        const settings = track?.getSettings?.() || {}
+        setCameraDiagnostics({
+          width: settings.width || videoElement?.videoWidth || 0,
+          height: settings.height || videoElement?.videoHeight || 0,
+          frameRate: settings.frameRate || 0,
+          focusMode: settings.focusMode || appliedFocus,
+          zoom: settings.zoom || null,
+          facingMode: settings.facingMode || facingMode,
+          deviceId: settings.deviceId ? 'available' : 'not exposed',
+        })
       } catch (error) {
         stream?.getTracks().forEach((track) => track.stop())
         if (videoElement) videoElement.srcObject = null
@@ -159,6 +185,8 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
       stream?.getTracks().forEach((track) => track.stop())
       if (videoElement) videoElement.srcObject = null
       cameraTrackRef.current = null
+      setCameraDiagnostics(null)
+      setFocusStatus('Camera closed')
     }
   }, [cameraActive, facingMode])
 
@@ -233,6 +261,18 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
     setIsCapturing(true)
     setCameraError('')
     try {
+      // Wait for a fresh decoded camera frame rather than capturing a stale
+      // frame immediately after the user presses the shutter.
+      if (typeof video.requestVideoFrameCallback === 'function') {
+        await new Promise((resolve) => {
+          let settled = false
+          const finish = () => { if (!settled) { settled = true; resolve() } }
+          video.requestVideoFrameCallback(finish)
+          setTimeout(finish, 900)
+        })
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 180))
+      }
       const canvas = document.createElement('canvas')
       const numberCrop = cameraMode === 'number'
         ? getNumberFrameCrop(video, previewRef.current, numberFrameRef.current, cameraZoom, cameraZoomSupported)
@@ -240,20 +280,47 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
       if (cameraMode === 'number' && !numberCrop) {
         throw new Error('Keep the complete card number inside the gold camera rectangle. If the frame is outside the camera image, reduce zoom.')
       }
-      if (numberCrop) {
-        canvas.width = numberCrop.width
-        canvas.height = numberCrop.height
-      } else {
-        canvas.width = video.videoWidth
-        canvas.height = video.videoHeight
-      }
       const context = canvas.getContext('2d')
       if (!context) throw new Error('Image capture is unavailable in this browser.')
-      if (numberCrop) {
-        context.drawImage(video, numberCrop.x, numberCrop.y, numberCrop.width, numberCrop.height, 0, 0, canvas.width, canvas.height)
-      } else {
-        context.drawImage(video, 0, 0, canvas.width, canvas.height)
+      let captureSource = video
+      let stillBitmap = null
+      let stillCaptureUsed = false
+      // Where supported, ask the camera for a full-resolution still. iOS Safari
+      // may not implement ImageCapture; it safely falls back to the live frame.
+      const track = cameraTrackRef.current
+      if (cameraMode === 'number' && track && typeof ImageCapture !== 'undefined') {
+        try {
+          const stillBlob = await new ImageCapture(track).takePhoto()
+          stillBitmap = await createImageBitmap(stillBlob)
+          captureSource = stillBitmap
+          stillCaptureUsed = true
+        } catch {
+          captureSource = video
+        }
       }
+      const sourceWidth = captureSource === video ? video.videoWidth : captureSource.width
+      const sourceHeight = captureSource === video ? video.videoHeight : captureSource.height
+      const crop = numberCrop
+        ? {
+            x: Math.round(numberCrop.x / video.videoWidth * sourceWidth),
+            y: Math.round(numberCrop.y / video.videoHeight * sourceHeight),
+            width: Math.round(numberCrop.width / video.videoWidth * sourceWidth),
+            height: Math.round(numberCrop.height / video.videoHeight * sourceHeight),
+          }
+        : null
+      if (crop) {
+        crop.width = Math.max(1, Math.min(crop.width, sourceWidth - crop.x))
+        crop.height = Math.max(1, Math.min(crop.height, sourceHeight - crop.y))
+        canvas.width = crop.width
+        canvas.height = crop.height
+        context.drawImage(captureSource, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height)
+      } else {
+        canvas.width = sourceWidth
+        canvas.height = sourceHeight
+        context.drawImage(captureSource, 0, 0, canvas.width, canvas.height)
+      }
+      stillBitmap?.close?.()
+      setLastCaptureInfo(`${canvas.width} × ${canvas.height}px · ${stillCaptureUsed ? 'native still photo' : 'live video frame'}`)
       const blob = await new Promise((resolve, reject) => {
         canvas.toBlob(
           (captured) => captured
@@ -449,6 +516,54 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
               {' · '}{facingMode === 'environment' ? 'rear camera' : 'front camera'}
               {cameraMode === 'number' && !cameraZoomSupported ? ' · digital zoom fallback' : ''}
             </span>
+            {cameraMode === 'number' && (
+              <div className="camera-focus-tools">
+                <span>{focusStatus}</span>
+                {cameraDiagnostics && (
+                  <span>
+                    Stream: {cameraDiagnostics.width} × {cameraDiagnostics.height}
+                    {cameraDiagnostics.frameRate ? ` · ${Math.round(cameraDiagnostics.frameRate)} fps` : ''}
+                    {cameraDiagnostics.zoom ? ` · hardware zoom ${Number(cameraDiagnostics.zoom).toFixed(1)}×` : ''}
+                  </span>
+                )}
+                {lastCaptureInfo && <span>Last capture: {lastCaptureInfo}</span>}
+                <button className="button button--outline" type="button" onClick={async () => {
+                  const track = cameraTrackRef.current
+                  const modes = track?.getCapabilities?.()?.focusMode || []
+                  if (!track || !modes.length) {
+                    setFocusStatus('Autofocus is controlled automatically by this device/browser')
+                    return
+                  }
+                  try {
+                    if (modes.includes('single-shot')) {
+                      await track.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] })
+                      setFocusStatus('Single autofocus requested')
+                      if (modes.includes('continuous')) {
+                        setTimeout(() => {
+                          track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] })
+                            .then(() => setFocusStatus('Continuous autofocus restored'))
+                            .catch(() => {})
+                        }, 800)
+                      }
+                    } else if (modes.includes('continuous')) {
+                      await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] })
+                      setFocusStatus('Continuous autofocus refreshed')
+                    }
+                    const settings = track.getSettings?.() || {}
+                    setCameraDiagnostics((current) => current ? {
+                      ...current,
+                      width: settings.width || current.width,
+                      height: settings.height || current.height,
+                      frameRate: settings.frameRate || current.frameRate,
+                      focusMode: settings.focusMode || focusStatus,
+                      zoom: settings.zoom || current.zoom,
+                    } : current)
+                  } catch {
+                    setFocusStatus('Camera does not allow focus control from this browser')
+                  }
+                }}>Refocus camera</button>
+              </div>
+            )}
             {cameraMode === 'number' && (
               <label className="camera-zoom-control">
                 <span>Camera zoom · {cameraZoom.toFixed(1)}×</span>
