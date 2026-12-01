@@ -3,11 +3,12 @@ export function cropRectFromDrag(start, point) {
   const values = [start.x, start.y, point.x, point.y].map(Number)
   if (!values.every(Number.isFinite)) return null
   const [startX, startY, pointX, pointY] = values
+  const round = (value) => Math.round(value * 1e6) / 1e6
   return {
-    x: Math.min(startX, pointX),
-    y: Math.min(startY, pointY),
-    width: Math.abs(pointX - startX),
-    height: Math.abs(pointY - startY),
+    x: round(Math.min(startX, pointX)),
+    y: round(Math.min(startY, pointY)),
+    width: round(Math.abs(pointX - startX)),
+    height: round(Math.abs(pointY - startY)),
   }
 }
 
