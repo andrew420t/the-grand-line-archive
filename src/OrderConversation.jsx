@@ -86,7 +86,7 @@ export default function OrderConversation({ order, user }) {
       ) : (
         <form className="order-conversation__composer" onSubmit={sendMessage}>
           <label className="sr-only" htmlFor={`order-message-${order.id}`}>Write a message about this order</label>
-          <textarea id={`order-message-${order.id}`} rows="2" maxLength="3000" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={isAdmin ? 'Reply with pickup details or an update…' : 'Ask about pickup times or details…'} />
+          <textarea id={`order-message-${order.id}`} rows="2" maxLength="3000" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Write a message about your order or pickup arrangements…" />
           <div className="order-conversation__send"><span>{draft.length}/3000</span><button className="button button--gold" type="submit" disabled={sending || !draft.trim()}>{sending ? 'Sending…' : 'Send message'} <Send size={14} /></button></div>
         </form>
       )}
