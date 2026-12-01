@@ -91,9 +91,26 @@ export function mapCameraCropToCaptureSource(crop, videoWidth, videoHeight, sour
   if (!values.every(Number.isFinite)) return null
   const [x, y, width, height, vw, vh, sw, sh] = values
   if (vw <= 0 || vh <= 0 || sw <= 0 || sh <= 0 || x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > vw || y + height > vh) return null
-  const left = Math.max(0, Math.min(sw - 1, Math.round(x / vw * sw)))
-  const top = Math.max(0, Math.min(sh - 1, Math.round(y / vh * sh)))
-  const right = Math.max(left + 1, Math.min(sw, Math.round((x + width) / vw * sw)))
-  const bottom = Math.max(top + 1, Math.min(sh, Math.round((y + height) / vh * sh)))
+
+  // Still-photo capture may use a 4:3 sensor frame while the live stream is
+  // 16:9. Align the still to the live stream's centred field of view before
+  // translating the gold guide; direct whole-image scaling would shift y.
+  const liveAspect = vw / vh
+  const stillAspect = sw / sh
+  let sourceLeft = 0
+  let sourceTop = 0
+  let activeWidth = sw
+  let activeHeight = sh
+  if (stillAspect > liveAspect) {
+    activeWidth = Math.round(sh * liveAspect)
+    sourceLeft = Math.round((sw - activeWidth) / 2)
+  } else if (stillAspect < liveAspect) {
+    activeHeight = Math.round(sw / liveAspect)
+    sourceTop = Math.round((sh - activeHeight) / 2)
+  }
+  const left = Math.max(sourceLeft, Math.min(sourceLeft + activeWidth - 1, Math.round(sourceLeft + x / vw * activeWidth)))
+  const top = Math.max(sourceTop, Math.min(sourceTop + activeHeight - 1, Math.round(sourceTop + y / vh * activeHeight)))
+  const right = Math.max(left + 1, Math.min(sourceLeft + activeWidth, Math.round(sourceLeft + (x + width) / vw * activeWidth)))
+  const bottom = Math.max(top + 1, Math.min(sourceTop + activeHeight, Math.round(sourceTop + (y + height) / vh * activeHeight)))
   return { x: left, y: top, width: right - left, height: bottom - top }
 }
