@@ -1,11 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getRememberedCardImageForPrinting } from './cardRecognitionMemory'
-
-export function getCatalogueImageFailureNextState({ imageIndex = 0, candidateCount = 0, usingRemembered = false } = {}) {
-  if (usingRemembered) return { useMemory: true, rememberedFailed: true }
-  if (imageIndex + 1 < candidateCount) return { imageIndex: imageIndex + 1, useMemory: false, rememberedFailed: false }
-  return { imageIndex, useMemory: true, rememberedFailed: false }
-}
+import { getCatalogueImageFailureNextState } from './catalogueReferenceImageFallback'
 
 export default function CatalogueReferenceImage({ match, className = '' }) {
   const candidates = [...new Set([
