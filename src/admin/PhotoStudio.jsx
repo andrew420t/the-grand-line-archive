@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Crop, ImagePlus, RotateCw, ScanLine, Upload, X } from 'lucide-react'
+import { calculateCameraFrameCrop, cropRectFromDrag, validateNormalizedPhotoCrop } from './photoCapture'
 
 const photoRoles = [
   ['front', 'Card front'],
@@ -48,34 +49,18 @@ function getNumberFrameCrop(video, preview, frame, zoom, hardwareZoom) {
   if (!video?.videoWidth || !video?.videoHeight || !preview || !frame) return null
   const p = preview.getBoundingClientRect()
   const f = frame.getBoundingClientRect()
-  if (!p.width || !p.height) return null
-  const fit = Math.min(p.width / video.videoWidth, p.height / video.videoHeight)
-  const renderedWidth = video.videoWidth * fit
-  const renderedHeight = video.videoHeight * fit
-  const scale = hardwareZoom ? 1 : Math.max(1, zoom)
-  const renderedLeft = p.width / 2 + ((p.width - renderedWidth) / 2 - p.width / 2) * scale
-  const renderedTop = p.height / 2 + ((p.height - renderedHeight) / 2 - p.height / 2) * scale
-  const displayedWidth = renderedWidth * scale
-  const displayedHeight = renderedHeight * scale
-  const left = f.left - p.left
-  const top = f.top - p.top
-  const x = (left - renderedLeft) / displayedWidth
-  const y = (top - renderedTop) / displayedHeight
-  const width = f.width / displayedWidth
-  const height = f.height / displayedHeight
-  const crop = {
-    x: Math.max(0, Math.min(1, x)),
-    y: Math.max(0, Math.min(1, y)),
-    width: Math.max(0, Math.min(1, x + width) - Math.max(0, x)),
-    height: Math.max(0, Math.min(1, y + height) - Math.max(0, y)),
-  }
-  if (crop.width < 0.03 || crop.height < 0.03 || x < -0.02 || y < -0.02 || x + width > 1.02 || y + height > 1.02) return null
-  return {
-    x: Math.round(crop.x * video.videoWidth),
-    y: Math.round(crop.y * video.videoHeight),
-    width: Math.max(1, Math.round(crop.width * video.videoWidth)),
-    height: Math.max(1, Math.round(crop.height * video.videoHeight)),
-  }
+  return calculateCameraFrameCrop({
+    sourceWidth: video.videoWidth,
+    sourceHeight: video.videoHeight,
+    previewWidth: p.width,
+    previewHeight: p.height,
+    frameLeft: f.left - p.left,
+    frameTop: f.top - p.top,
+    frameWidth: f.width,
+    frameHeight: f.height,
+    zoom,
+    hardwareZoom,
+  })
 }
 
 export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerRequested = () => {} }) {
@@ -324,11 +309,13 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
       x: Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)),
       y: Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height)),
     }
+    const selection = cropRectFromDrag(start, point)
+    if (!selection) return
     setCropSelection({
-      x: Math.min(start.x, point.x) * 100,
-      y: Math.min(start.y, point.y) * 100,
-      width: Math.abs(point.x - start.x) * 100,
-      height: Math.abs(point.y - start.y) * 100,
+      x: selection.x * 100,
+      y: selection.y * 100,
+      width: selection.width * 100,
+      height: selection.height * 100,
     })
     if (finish) cropDragRef.current = null
   }
@@ -356,14 +343,12 @@ export default function PhotoStudio({ photos, onPhotosChange, onNumberScannerReq
   const applyPhotoCrop = async () => {
     if (!cropEditor) return
     const image = await imageFromFile(cropEditor.file)
-    const x = Math.round(image.width * cropSelection.x / 100)
-    const y = Math.round(image.height * cropSelection.y / 100)
-    const width = Math.round(image.width * cropSelection.width / 100)
-    const height = Math.round(image.height * cropSelection.height / 100)
-    if (width < 32 || height < 32 || cropSelection.width < 2 || cropSelection.height < 2) {
-      setCropError('Select a larger crop area. The selected area must be at least 32 pixels in each direction.')
+    const crop = validateNormalizedPhotoCrop(cropSelection, image.width, image.height)
+    if (!crop) {
+      setCropError('Select a larger crop area. The selected area must be at least 32 pixels in each direction and stay inside the photo.')
       return
     }
+    const { x, y, width, height } = crop
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
