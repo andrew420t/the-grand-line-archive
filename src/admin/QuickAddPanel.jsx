@@ -155,7 +155,7 @@ export default function QuickAddPanel({
       .catch((loadError) => {
         if (active) setLibraryPhotosError(loadError.message || 'Could not load your saved image library.')
       })
-      .finally(() => { if (active) setLibraryPhotosLoading(false) })
+      .finally(() => { if (active) { setLibraryPhotosLoading(false); setLibraryPhotosLoaded(true) } })
     return () => { active = false }
   }, [imageChoice, libraryPhotosLoaded, libraryPhotosLoading, user?.id])
 
@@ -598,8 +598,7 @@ export default function QuickAddPanel({
           <label className="form-field"><span>Selling price · GBP *</span><div className="price-input"><span>£</span><input required type="number" min="0" step="0.01" value={form.price_gbp} onChange={(event) => setField('price_gbp', event.target.value)} placeholder="0.00" /></div></label>
           <label className="form-field"><span>Quantity *</span><input required type="number" min="0" step="1" value={form.stock_quantity} onChange={(event) => setField('stock_quantity', event.target.value)} /></label>
         </div>
-        {hasCatalogueReferenceImage && (
-          <section className="quick-add-image-choice" aria-labelledby="quick-add-image-choice-title">
+        <section className="quick-add-image-choice" aria-labelledby="quick-add-image-choice-title">
             <div className="admin-view-heading">
               <div>
                 <p className="eyebrow">STOCK IMAGE CHOICE</p>
@@ -660,7 +659,7 @@ export default function QuickAddPanel({
             {imageChoice === 'sample' && photos.length > 0 && (
               <p className="form-error" role="alert">You have {photos.length} own photograph{photos.length === 1 ? '' : 's'} queued. Remove them below or choose “My own card photograph” before saving.</p>
             )}
-          </section>
+        </section>
         {showOwnPhotoUpload && (
           <div className="quick-add-photo-section">
             <div className="admin-view-heading">
@@ -674,9 +673,11 @@ export default function QuickAddPanel({
           </div>
         )}
         <div className="quick-add-form__footer">
-          <p>{hasCatalogueReferenceImage && imageChoice === 'sample'
+          <p>{imageChoice === 'sample' && hasCatalogueReferenceImage
             ? 'The catalogue SAMPLE image will be used as the reference image. No stock photograph will be uploaded.'
-            : photos.length + ' photograph' + (photos.length === 1 ? '' : 's') + ' will be linked to this product. Keep a Card front photograph in the review to show it in the public catalogue.'}</p>
+            : imageChoice === 'library'
+              ? 'The selected saved library photograph will be copied and linked to this product.'
+              : photos.length + ' photograph' + (photos.length === 1 ? '' : 's') + ' will be linked to this product. Keep a Card front photograph in the review to show it in the public catalogue.'}</p>
           <button className="button button--gold" type="submit" disabled={busy}>
             <Save size={15} /> {busy ? 'Saving…' : partialProductId ? 'Retry photo linking' : 'Save product'}
           </button>
