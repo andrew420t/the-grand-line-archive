@@ -84,3 +84,16 @@ export function calculateCameraFrameCrop({
   }
   return rect.width >= 32 && rect.height >= 32 ? rect : null
 }
+
+/** Map a viewfinder crop from the live video frame to a still-photo bitmap. */
+export function mapCameraCropToCaptureSource(crop, videoWidth, videoHeight, sourceWidth, sourceHeight) {
+  const values = [crop?.x, crop?.y, crop?.width, crop?.height, videoWidth, videoHeight, sourceWidth, sourceHeight].map(Number)
+  if (!values.every(Number.isFinite)) return null
+  const [x, y, width, height, vw, vh, sw, sh] = values
+  if (vw <= 0 || vh <= 0 || sw <= 0 || sh <= 0 || x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > vw || y + height > vh) return null
+  const left = Math.max(0, Math.min(sw - 1, Math.round(x / vw * sw)))
+  const top = Math.max(0, Math.min(sh - 1, Math.round(y / vh * sh)))
+  const right = Math.max(left + 1, Math.min(sw, Math.round((x + width) / vw * sw)))
+  const bottom = Math.max(top + 1, Math.min(sh, Math.round((y + height) / vh * sh)))
+  return { x: left, y: top, width: right - left, height: bottom - top }
+}
