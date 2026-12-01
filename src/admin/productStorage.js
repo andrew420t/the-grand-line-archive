@@ -234,15 +234,19 @@ export async function attachLibraryPhotoToProduct({ productId, userId, photo, su
   const destinationPath = `${productId}/front/${crypto.randomUUID()}.jpg`
   let copied = false
   let metadataInserted = false
+  let productImageUpdateAttempted = false
+  let previousProductImageUrl = null
+  let imageUrl = ''
   try {
     const copyResult = await storage.copy(photo.path, destinationPath)
     if (copyResult.error) throw new Error(`Could not attach the selected library image: ${copyResult.error.message}`)
     copied = true
 
     const { data } = storage.getPublicUrl(destinationPath)
+    imageUrl = data.publicUrl
     const imageRecord = {
       product_id: productId,
-      image_url: data.publicUrl,
+      image_url: imageUrl,
       storage_path: destinationPath,
       role: 'front',
       sort_order: 0,
@@ -252,9 +256,19 @@ export async function attachLibraryPhotoToProduct({ productId, userId, photo, su
     if (metadataResult.error) throw new Error(`Image copied but could not be linked to the product: ${metadataResult.error.message}`)
     metadataInserted = true
 
+    const currentProduct = await supabaseClient
+      .from('products')
+      .select('id,image_url')
+      .eq('id', productId)
+      .maybeSingle()
+    if (currentProduct.error || !currentProduct.data?.id) {
+      throw new Error(`Could not verify the product before changing its main image: ${currentProduct.error?.message || 'Product not found'}`)
+    }
+    previousProductImageUrl = currentProduct.data.image_url ?? null
+    productImageUpdateAttempted = true
     const productResult = await supabaseClient
       .from('products')
-      .update({ image_url: data.publicUrl, updated_at: new Date().toISOString() })
+      .update({ image_url: imageUrl, updated_at: new Date().toISOString() })
       .eq('id', productId)
       .select('id')
       .maybeSingle()
@@ -264,6 +278,21 @@ export async function attachLibraryPhotoToProduct({ productId, userId, photo, su
     return imageRecord
   } catch (error) {
     const cleanupMessages = []
+    if (productImageUpdateAttempted) {
+      try {
+        const restoreResult = await supabaseClient
+          .from('products')
+          .update({ image_url: previousProductImageUrl, updated_at: new Date().toISOString() })
+          .eq('id', productId)
+          .eq('image_url', imageUrl)
+          .select('id')
+          .maybeSingle()
+        if (restoreResult.error) cleanupMessages.push(`product image rollback failed: ${restoreResult.error.message}`)
+        else if (!restoreResult.data) cleanupMessages.push('product image rollback was not applied because the product image changed concurrently')
+      } catch (restoreError) {
+        cleanupMessages.push(`product image rollback failed: ${restoreError.message || String(restoreError)}`)
+      }
+    }
     if (metadataInserted) {
       try {
         const result = await supabaseClient.from('product_images').delete().in('storage_path', [destinationPath])
