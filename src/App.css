@@ -7381,3 +7381,143 @@ h2 em {
     justify-content: center;
   }
 }
+
+
+/* Shared, explicit confirmation for posting inventory to the customer-facing Archive. */
+.archive-publication-control {
+  min-width: 0;
+  flex: 1 1 280px;
+  padding: 13px 15px;
+  background: rgba(23, 22, 19, 0.82);
+  border: 1px solid rgba(201, 168, 102, 0.24);
+}
+
+.archive-publication-control.is-published {
+  background: rgba(107, 130, 68, 0.09);
+  border-color: rgba(149, 171, 106, 0.42);
+}
+
+.archive-publication-control__toggle {
+  align-items: flex-start;
+  margin: 0;
+  gap: 11px;
+  color: var(--cream);
+  cursor: pointer;
+}
+
+.archive-publication-control__toggle input {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  margin-top: 2px;
+  accent-color: var(--gold);
+}
+
+.archive-publication-control__toggle span {
+  display: grid;
+  gap: 4px;
+}
+
+.archive-publication-control__toggle strong {
+  color: var(--cream);
+  font-size: 12px;
+}
+
+.archive-publication-control__toggle small {
+  color: #a59b85;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.archive-publication-control__toggle em {
+  color: var(--gold);
+  font-size: 9px;
+  font-style: normal;
+  letter-spacing: 0.035em;
+}
+
+.archive-publication-confirm-backdrop {
+  z-index: 90;
+  justify-content: center;
+  align-items: center;
+  padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+}
+
+.archive-publication-confirm {
+  width: min(460px, 100%);
+  max-height: min(86vh, 620px);
+  overflow-y: auto;
+  padding: 23px;
+  color: var(--cream);
+  background: #191813;
+  border: 1px solid rgba(201, 168, 102, 0.48);
+  box-shadow: 0 24px 90px #000b;
+}
+
+.archive-publication-confirm__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 15px;
+}
+
+.archive-publication-confirm__icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  border: 1px solid rgba(201, 168, 102, 0.4);
+  border-radius: 50%;
+}
+
+.archive-publication-confirm h2 {
+  margin: 7px 0 10px;
+  font-family: var(--serif);
+  font-size: clamp(24px, 5vw, 32px);
+  font-weight: 400;
+  line-height: 1.08;
+}
+
+.archive-publication-confirm > p:not(.eyebrow) {
+  margin: 0;
+  color: #b5ad9a;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.archive-publication-confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 23px;
+}
+
+.archive-publication-confirm__actions .button {
+  min-height: 43px;
+}
+
+@media (max-width: 640px) {
+  .quick-add-form__footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .archive-publication-control {
+    flex-basis: auto;
+    width: 100%;
+  }
+
+  .archive-publication-confirm {
+    padding: 19px;
+  }
+
+  .archive-publication-confirm__actions {
+    flex-direction: column-reverse;
+  }
+
+  .archive-publication-confirm__actions .button {
+    width: 100%;
+  }
+}
