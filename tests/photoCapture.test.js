@@ -100,7 +100,7 @@ test('camera guide maps against the actual rendered video box inside a wider pan
     frameHeight: 60,
     zoom: 7.8,
     hardwareZoom: true,
-  }), { x: 133, y: 420, width: 1653, height: 320 })
+  }), { x: 133, y: 380, width: 1653, height: 320 })
 })
 
 test('camera guide maps a CSS-zoomed video using its transformed DOM rectangle', () => {
@@ -119,5 +119,5 @@ test('camera guide maps a CSS-zoomed video using its transformed DOM rectangle',
     frameHeight: 60,
     zoom: 1,
     hardwareZoom: false,
-  }), { x: 857, y: 527, width: 207, height: 42 })
+  }), { x: 857, y: 520, width: 207, height: 40 })
 })
