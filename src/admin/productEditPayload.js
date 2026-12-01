@@ -84,3 +84,56 @@ export function productUpdateFailure(result) {
   if (!result?.data?.id) return 'Product was not found or the update was not permitted.'
   return ''
 }
+
+/**
+ * Prepare catalogue values for review in the existing product editor.
+ * Only fills fields that are blank on the stored product. Catalogue identity
+ * metadata is returned separately so it can be saved with the reviewed edits.
+ */
+export function buildCatalogueReviewDraft(raw = {}, details = {}, setId = '', categoryId = '') {
+  const fieldMap = {
+    name: details.name,
+    card_number: details.card_number,
+    rarity: details.rarity,
+    color: details.color,
+    power: details.power,
+    cost: details.cost,
+    card_type: details.card_type,
+    effect_text: details.effect_text,
+    language: details.language,
+    classification: details.classification,
+    counter: details.counter,
+    trigger_text: details.trigger_text,
+    attributes: details.attributes,
+    variant_label: details.variant_label,
+    set_id: setId,
+    category_id: categoryId,
+  }
+  const values = {}
+  const payload = {}
+  for (const [column, value] of Object.entries(fieldMap)) {
+    const current = raw[column]
+    const isBlank = current === null || current === undefined || String(current).trim() === ''
+    if (!isBlank || value === null || value === undefined || String(value).trim() === '') continue
+    values[column] = ['power', 'cost', 'counter'].includes(column) ? String(value) : String(value)
+  }
+
+  const identityMap = {
+    catalogue_match_id: details.catalogue_match_id,
+    catalogue_printing_key: details.catalogue_printing_key,
+    catalogue_reference_image_url: details.catalogue_reference_image_url,
+    catalogue_reference_image_source: details.catalogue_reference_image_source,
+    reference_image_url: details.reference_image_url,
+    reference_printing_key: details.reference_printing_key,
+    reference_match_id: details.catalogue_match_id,
+    reference_image_source: details.catalogue_reference_image_source,
+  }
+  for (const [column, value] of Object.entries(identityMap)) {
+    const current = raw[column]
+    const isBlank = current === null || current === undefined || String(current).trim() === ''
+    if (column in raw && isBlank && value !== null && value !== undefined && String(value).trim() !== '') {
+      payload[column] = value
+    }
+  }
+  return { values, payload }
+}
