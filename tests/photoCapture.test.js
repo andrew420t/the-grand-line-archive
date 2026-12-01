@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   calculateCameraFrameCrop,
   mapCameraCropToCaptureSource,
+  prefersNativeStillCameraCapture,
   cropRectFromDrag,
   validateNormalizedPhotoCrop,
 } from '../src/admin/photoCapture.js'
@@ -141,4 +142,16 @@ test('rejects a live viewfinder crop outside the video source when mapping to a 
     4032,
     3024,
   ), null)
+})
+
+
+test('prefers native still-photo capture on iPhone, iPad and touch iPadOS', () => {
+  assert.equal(prefersNativeStillCameraCapture({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' }), true)
+  assert.equal(prefersNativeStillCameraCapture({ userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)' }), true)
+  assert.equal(prefersNativeStillCameraCapture({ platform: 'MacIntel', maxTouchPoints: 5 }), true)
+})
+
+test('keeps the live camera path on desktop devices', () => {
+  assert.equal(prefersNativeStillCameraCapture({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', platform: 'Win32', maxTouchPoints: 1 }), false)
+  assert.equal(prefersNativeStillCameraCapture({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)', platform: 'MacIntel', maxTouchPoints: 0 }), false)
 })
