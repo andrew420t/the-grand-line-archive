@@ -3,6 +3,7 @@ import { AlertCircle, Check, ChevronDown, CircleHelp, FileSpreadsheet, ListCheck
 import { supabase } from '../lib/supabase'
 import { findCatalogueMatches, catalogueMatchToForm } from './cardCatalogue'
 import CatalogueMatchCard from './CatalogueMatchCard'
+import ArchivePublicationControl from './ArchivePublicationControl'
 import {
   BULK_CARD_REVIEW_FIELDS,
   compareBulkCardLookupFields,
@@ -210,6 +211,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
   const [importBusy, setImportBusy] = useState(false)
   const [error, setError] = useState('')
   const [report, setReport] = useState(null)
+  const [publishImported, setPublishImported] = useState(false)
   const importLock = useRef(false)
   const fileInputRef = useRef(null)
 
@@ -450,7 +452,7 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
           catalogue_reference_image_source: details.catalogue_reference_image_source || '',
         }
         const payload = buildNewProductPayload(form, selectedSet, true)
-        payload.status = PRODUCT_STATUS.PRIVATE
+        payload.status = publishImported ? PRODUCT_STATUS.PUBLIC : PRODUCT_STATUS.PRIVATE
         const insert = await supabase.from('products').insert(payload)
         if (insert.error) {
           importReport.failures.push({ cardNumber: row.card_number, error: insert.error.message })
@@ -704,11 +706,23 @@ export default function BulkCardLookupPanel({ products, categories, sets, user, 
         </div>
 
         <div className="bulk-card-lookup-import">
-          <div><p className="eyebrow">04 · CREATE INVENTORY RECORDS</p><h3>Import approved cards.</h3><p>Approved cards are created as private inventory. They will not appear in the public Archive until you choose “Post to Archive” in Products.</p></div>
+          <div><p className="eyebrow">04 · CREATE INVENTORY RECORDS</p><h3>Import approved cards.</h3><p>Choose whether this approved batch stays private or is posted to the public Archive after import.</p></div>
           <div className="bulk-card-lookup-import__summary">
             <strong>{importableRows.length}</strong><span>approved and ready</span>
             {blockedApprovedCount > 0 && <small>{blockedApprovedCount} approved row(s) blocked by duplicate checks.</small>}
           </div>
+          {importableRows.length > 0 && (
+            <ArchivePublicationControl
+              checked={publishImported}
+              onChange={setPublishImported}
+              disabled={importBusy || lookupBusy}
+              label="Post approved cards straight to the public Archive"
+              description={`If confirmed, all ${importableRows.length} approved cards that import successfully will be visible to customers.`}
+              confirmTitle={`Post all ${importableRows.length} approved cards to the public Archive?`}
+              confirmDescription="Every card in this approved batch that imports successfully will be made active and visible to customers. You can make individual cards private again from Products."
+              confirmLabel="Yes, publish this batch"
+            />
+          )}
           <button className="button button--gold" type="button" disabled={importBusy || lookupBusy || !importableRows.length} onClick={importApproved}>
             {importBusy ? 'Importing cards…' : `Import ${importableRows.length} approved card(s)`}
           </button>
