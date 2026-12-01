@@ -517,7 +517,7 @@ export default function CardScanner({
                   width: '100%',
                   maxWidth: '560px',
                   margin: '16px auto',
-                  aspectRatio: frontPhoto?.numberCrop ? '5.7 / 1' : '4 / 3',
+                  aspectRatio: frontPhoto?.numberCrop ? `${frontPhoto.numberCropAspectRatio || 5.7} / 1` : '4 / 3',
                   maxHeight: '420px',
                   overflow: 'hidden',
                   background: '#080807',
