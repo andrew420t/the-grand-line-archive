@@ -390,12 +390,15 @@ ALTER POLICY "Users update own profile" ON public.profiles
   USING ((SELECT auth.uid()) = id)
   WITH CHECK ((SELECT auth.uid()) = id);
 
--- is_admin() is required by authenticated RLS policies but not by anon.
--- handle_new_user() is a trigger function, not a client RPC.
+-- is_admin() is called by authenticated RLS policies and the SECURITY
+-- DEFINER RPCs. Remove inherited PUBLIC/anon execution while retaining the
+-- required authenticated and service_role access.
 REVOKE EXECUTE ON FUNCTION public.is_admin() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated, service_role;
-REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.handle_new_user() TO service_role;
+
+-- Production already has auth.users.on_auth_user_created attached to
+-- public.handle_new_user(). Preserve that existing trigger function's ACL;
+-- this migration does not alter Auth triggers or their execution privileges.
 
 -- The customer/admin conversation is accessed only through RLS SELECT and
 -- the sender-validated send_order_message RPC. Existing legacy messages table
