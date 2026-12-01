@@ -102,7 +102,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
   }
 
   const loadFile = async (file) => {
-    setError(''); setReport(null)
+    setError(''); setReport(null); setPublishImported(false)
     try {
       if (!file || !file.name.toLowerCase().endsWith('.csv')) throw new Error('Please upload a CSV file. In Excel, use Save As → CSV.')
       const parsed = parseCsv(await file.text())
@@ -184,6 +184,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
         }
       }
       setReport(result)
+      setPublishImported(false)
       if (result.imported) onSaved()
     } catch (e) { setError(e.message || 'Bulk import failed unexpectedly.') }
     finally { importLock.current = false; setBusy(false) }
