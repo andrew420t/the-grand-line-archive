@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   calculateCameraFrameCrop,
+  mapCameraCropToCaptureSource,
   cropRectFromDrag,
   validateNormalizedPhotoCrop,
 } from '../src/admin/photoCapture.js'
@@ -120,4 +121,24 @@ test('camera guide maps a CSS-zoomed video using its transformed DOM rectangle',
     zoom: 1,
     hardwareZoom: false,
   }), { x: 857, y: 520, width: 207, height: 40 })
+})
+
+test('maps the live viewfinder crop to a higher-resolution native still image', () => {
+  assert.deepEqual(mapCameraCropToCaptureSource(
+    { x: 320, y: 240, width: 1280, height: 240 },
+    1600,
+    1200,
+    4032,
+    3024,
+  ), { x: 806, y: 605, width: 3226, height: 605 })
+})
+
+test('rejects a live viewfinder crop outside the video source when mapping to a still', () => {
+  assert.equal(mapCameraCropToCaptureSource(
+    { x: 1500, y: 0, width: 200, height: 100 },
+    1600,
+    1200,
+    4032,
+    3024,
+  ), null)
 })
