@@ -13,6 +13,7 @@ import { findCatalogueSearchMatches, catalogueMatchToForm, saveCatalogueOverride
 import CatalogueMatchCard from './CatalogueMatchCard'
 import CatalogueLanguageButtons from './CatalogueLanguageButtons'
 import PhotoStudio from './PhotoStudio'
+import ArchivePublicationControl from './ArchivePublicationControl'
 
 const initialProduct = () => ({
   name: '',
@@ -122,6 +123,7 @@ export default function QuickAddPanel({
     return () => { active = false }
   }, [])
 
+  const [postToArchive, setPostToArchive] = useState(false)
   const [busy, setBusy] = useState(false)
   const submitLock = useRef(false)
   const [error, setError] = useState('')
@@ -456,7 +458,7 @@ export default function QuickAddPanel({
       }
 
       if (photosForThisProduct.length) await ensurePhotoStorageReady()
-      const payload = buildNewProductPayload(form, resolvedSetId, extendedColumnsReady)
+      const payload = buildNewProductPayload(form, resolvedSetId, extendedColumnsReady, postToArchive)
       // The payload already contains its UUID. Do not request the inserted
       // row back: INSERT ... RETURNING unnecessarily requires the new row to
       // pass a SELECT policy as well as the INSERT policy.
@@ -488,6 +490,7 @@ export default function QuickAddPanel({
       }
 
       setForm(initialProduct())
+      setPostToArchive(false)
       setDuplicateMatches([])
       setAllowVariant(false)
       setSuccess(form.is_bulk
@@ -504,6 +507,7 @@ export default function QuickAddPanel({
 
   const resetManual = () => {
     setForm(initialProduct())
+    setPostToArchive(false)
     setError('')
     setSuccess('')
     setDuplicateMatches([])
@@ -674,6 +678,16 @@ export default function QuickAddPanel({
           </div>
         )}
         <div className="quick-add-form__footer">
+          <ArchivePublicationControl
+            checked={postToArchive}
+            onChange={setPostToArchive}
+            disabled={busy || Boolean(partialProductId)}
+            label="Post this card straight to the public Archive"
+            description="When confirmed and saved, customers will see this card and can buy it while stock is available."
+            confirmTitle="Post this new card to the public Archive?"
+            confirmDescription="This new product will be created as active and will appear in the customer-facing Archive after it saves successfully. You can make it private again later."
+            confirmLabel="Yes, post this card"
+          />
           <p>{imageChoice === 'sample' && hasCatalogueReferenceImage
             ? 'The catalogue SAMPLE image will be used as the reference image. No stock photograph will be uploaded.'
             : imageChoice === 'library'
