@@ -64,3 +64,10 @@ The `notify-new-order` Supabase Edge Function requires JWT verification. It emai
 - `ORDER_EMAIL_FROM`: a sender address on a domain verified in Resend
 
 Never place these secrets in Vite variables, browser code, GitHub commits or chat. The function records `sent`, `not_configured` or `failed` on the order and uses an idempotency key to reduce duplicate email delivery. Admins can retry a failed or unconfigured notification from the Orders panel after secrets are configured.
+
+
+## Install on iPhone
+
+The site can be added to an iPhone Home Screen as an installable web app at no cost. Open the deployed HTTPS site in Safari, tap **Share → Add to Home Screen**, enable **Open as Web App**, and tap **Add**. Full instructions and the online/offline behaviour are in [docs/iphone-pwa.md](docs/iphone-pwa.md).
+
+This is a Home Screen web app, not an App Store binary. Catalogue, account, scanner and order functions continue to use the existing live web services and require an internet connection.

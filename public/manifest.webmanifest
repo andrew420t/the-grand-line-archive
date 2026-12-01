@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "The Grand Line Archive",
+  "short_name": "Grand Line",
+  "description": "Your One Piece TCG collection, card catalogue and archive.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#11110f",
+  "theme_color": "#11110f",
+  "categories": ["shopping", "books", "productivity"],
+  "icons": [
+    {
+      "src": "/pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
