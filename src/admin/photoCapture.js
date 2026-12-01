@@ -45,7 +45,7 @@ export function calculateCameraFrameCrop({
   videoWidth = null,
   videoHeight = null,
 }) {
-  const hasRenderedVideoBox = [videoLeft, videoTop, videoWidth, videoHeight].every((value) => Number.isFinite(Number(value)))
+  const hasRenderedVideoBox = [videoLeft, videoTop, videoWidth, videoHeight].every((value) => value !== null && value !== undefined && Number.isFinite(Number(value)))
   const values = [sourceWidth, sourceHeight, previewWidth, previewHeight, frameLeft, frameTop, frameWidth, frameHeight, zoom].map(Number)
   if (hasRenderedVideoBox) values.push(Number(videoLeft), Number(videoTop), Number(videoWidth), Number(videoHeight))
   if (!values.every(Number.isFinite)) return null
