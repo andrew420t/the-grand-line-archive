@@ -31,7 +31,7 @@ import {
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { CARD_FIELDS } from './cardParser'
-import { getProductImagePaths, removeStoredPhotos } from './productStorage'
+import { attachLibraryPhotoToProduct, ensurePhotoStorageReady, getProductImagePaths, listLibraryPhotos, removeLocalPhotos, removeStoredPhotos, uploadProductPhotos } from './productStorage'
 import CardScanner from './CardScanner'
 import PhotoStudio from './PhotoStudio'
 import QuickAddPanel from './QuickAddPanel'
@@ -44,7 +44,7 @@ import SupportMessages from '../SupportMessages'
 import { findCatalogueMatches, catalogueMatchToForm } from './cardCatalogue'
 import CatalogueMatchCard from './CatalogueMatchCard'
 import CatalogueLanguageButtons from './CatalogueLanguageButtons'
-import { buildProductEditPayload, filterInventoryProducts, parseInventoryStockUpdate, productDeleteFailure, productUpdateFailure, saveProductBulkCategory } from './productEditPayload'
+import { buildCatalogueReviewDraft, buildProductEditPayload, filterInventoryProducts, parseInventoryStockUpdate, productDeleteFailure, productUpdateFailure, saveProductBulkCategory } from './productEditPayload'
 import { buildReferenceLibraryScanFields, findSetCodeMatches, PRODUCT_STATUS, PRODUCT_STATUS_OPTIONS } from './productSchema'
 
 const blankScanFields = () =>
@@ -227,6 +227,7 @@ export default function AdminDashboard({
           products={products}
           categories={categories}
           sets={sets}
+          user={user}
           onRefresh={onRefreshProducts}
         />
       )}
@@ -361,7 +362,7 @@ function Metric({ icon: Icon, label, value }) {
   return <article className="overview-metric"><span className="overview-metric__icon"><Icon size={17} /></span><span>{label}</span><strong>{value}</strong></article>
 }
 
-function ProductsSection({ products, categories, sets, onRefresh }) {
+function ProductsSection({ products, categories, sets, user, onRefresh }) {
   const [query, setQuery] = useState('')
   const [bulkFilter, setBulkFilter] = useState('regular')
   const [publicationFilter, setPublicationFilter] = useState('all')
@@ -373,7 +374,6 @@ function ProductsSection({ products, categories, sets, onRefresh }) {
   const [lookupProduct, setLookupProduct] = useState(null)
   const [lookupMatches, setLookupMatches] = useState([])
   const [lookupBusy, setLookupBusy] = useState(false)
-  const [lookupSaving, setLookupSaving] = useState(false)
   const [lookupError, setLookupError] = useState('')
   const visibleProducts = filterInventoryProducts(products, query, bulkFilter, publicationFilter)
 
@@ -401,63 +401,30 @@ function ProductsSection({ products, categories, sets, onRefresh }) {
     }
   }
 
-  const applyProductCatalogueMatch = async (match) => {
-    if (!lookupProduct || !supabase) return
+  const applyProductCatalogueMatch = (match) => {
+    if (!lookupProduct) return
     const raw = lookupProduct.raw || {}
     const details = catalogueMatchToForm(match)
-    const payload = {}
-    const mappings = {
-      name: details.name, card_number: details.card_number, rarity: details.rarity,
-      color: details.color, power: details.power, cost: details.cost,
-      card_type: details.card_type, effect_text: details.effect_text,
-      language: details.language, classification: details.classification,
-      variant_label: details.variant_label, counter: details.counter,
-      trigger_text: details.trigger_text, attributes: details.attributes,
-      catalogue_match_id: details.catalogue_match_id,
-      catalogue_printing_key: details.catalogue_printing_key,
-      catalogue_reference_image_url: details.catalogue_reference_image_url,
-      catalogue_reference_image_source: details.catalogue_reference_image_source,
-      reference_image_url: details.reference_image_url,
-      reference_printing_key: details.reference_printing_key,
-    }
-    Object.entries(mappings).forEach(([column, value]) => {
-      const current = raw[column]
-      const isEmpty = current === null || current === undefined || String(current).trim() === ''
-      if (column in raw && isEmpty && value !== '' && value !== null && value !== undefined) {
-        payload[column] = ['power', 'cost', 'counter'].includes(column) ? Number(value) : value
-      }
-    })
     const matchingSet = sets.find((set) =>
       String(set.code || '').replace(/-/g, '').toUpperCase() === String(match.setCode || '').replace(/-/g, '').toUpperCase()
     )
-    if ('set_id' in raw && (raw.set_id === null || raw.set_id === '') && matchingSet) payload.set_id = matchingSet.id
     const matchingCategory = categories.find((category) =>
       String(category.name || '').toLowerCase() === String(match.category || '').toLowerCase()
     )
-    if ('category_id' in raw && (raw.category_id === null || raw.category_id === '') && matchingCategory) payload.category_id = matchingCategory.id
-    if ('updated_at' in raw) payload.updated_at = new Date().toISOString()
-    if (!Object.keys(payload).length) {
-      setLookupError('No missing catalogue fields could be added. Existing details and stock information were left unchanged.')
-      return
-    }
-    setLookupSaving(true)
+    const draft = buildCatalogueReviewDraft(raw, details, matchingSet?.id || '', matchingCategory?.id || '')
+
+    // This selection only prepares an editor draft. No product row is changed
+    // until the administrator reviews the details and explicitly saves.
+    setEditingProduct({
+      ...lookupProduct,
+      catalogueDraftValues: draft.values,
+      catalogueDraftPayload: draft.payload,
+      catalogueDraftImageUrl: details.catalogue_reference_image_url || details.reference_image_url || '',
+      catalogueDraftImageName: details.name || lookupProduct.name,
+    })
+    setLookupProduct(null)
+    setLookupMatches([])
     setLookupError('')
-    try {
-      const result = await supabase.from('products').update(payload).eq('id', lookupProduct.id).select('id').maybeSingle()
-      const updateFailure = productUpdateFailure(result)
-      if (updateFailure) {
-        setLookupError('Product details were not updated: ' + updateFailure)
-        return
-      }
-      setNotice('Missing card details filled from the catalogue. Your stock, price and uploaded photos were left unchanged.')
-      setLookupProduct(null)
-      setLookupMatches([])
-      onRefresh()
-    } catch (lookupSaveError) {
-      setLookupError('Product details were not updated: ' + (lookupSaveError.message || 'Unexpected error.'))
-    } finally {
-      setLookupSaving(false)
-    }
   }
 
   const saveInventory = async (product) => {
@@ -655,18 +622,18 @@ function ProductsSection({ products, categories, sets, onRefresh }) {
               : 'The products table currently has no visible rows. Add a card to start the inventory.'}
       />}
       {lookupProduct && (
-        <div className="modal-backdrop product-edit-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !lookupSaving && !lookupBusy) setLookupProduct(null) }}>
+        <div className="modal-backdrop product-edit-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !lookupBusy) setLookupProduct(null) }}>
           <section className="product-edit-modal catalogue-product-lookup" role="dialog" aria-modal="true" aria-labelledby="catalogue-product-lookup-title">
             <div className="product-edit-modal__heading">
               <div><p className="eyebrow">CARD CATALOGUE</p><h2 id="catalogue-product-lookup-title">Find missing details.</h2><p className="admin-muted">{lookupProduct.name} · {lookupProduct.raw?.card_number}</p></div>
-              <button className="icon-button" type="button" aria-label="Close lookup" disabled={lookupSaving || lookupBusy} onClick={() => setLookupProduct(null)}><X size={18} /></button>
+              <button className="icon-button" type="button" aria-label="Close lookup" disabled={lookupBusy} onClick={() => setLookupProduct(null)}><X size={18} /></button>
             </div>
             <p className="admin-muted">Choose the correct language, set and printing. Only blank card-detail fields will be filled. Price, quantity, condition, status and your uploaded product photos will not be changed.</p>
             {lookupBusy && <p className="admin-muted">Searching English and Japanese catalogue records…</p>}
             {lookupError && <p className="form-error" role="alert">{lookupError}</p>}
             <div className="catalogue-product-lookup__matches">
               {lookupMatches.map((match) => (
-                <CatalogueMatchCard key={match.id} match={match} onUseDetails={() => applyProductCatalogueMatch(match)} useLabel={lookupSaving ? 'Filling missing details…' : 'Fill missing details'} disabled={lookupSaving} />
+                <CatalogueMatchCard key={match.id} match={match} onUseDetails={() => applyProductCatalogueMatch(match)} useLabel="Fill missing details" disabled={false} />
               ))}
             </div>
           </section>
@@ -677,6 +644,10 @@ function ProductsSection({ products, categories, sets, onRefresh }) {
           product={editingProduct}
           categories={categories}
           sets={sets}
+          user={user}
+          initialValues={editingProduct.catalogueDraftValues}
+          initialPayload={editingProduct.catalogueDraftPayload}
+          catalogueImageUrl={editingProduct.catalogueDraftImageUrl}
           onClose={() => setEditingProduct(null)}
           onSaved={() => {
             setEditingProduct(null)
