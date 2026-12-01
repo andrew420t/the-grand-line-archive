@@ -146,9 +146,23 @@ The corrected migration completed without SQL errors. The transaction was explic
 
 A separate post-correction rollback-only execution against Testing's existing current schema also completed without SQL errors. Its follow-up query again confirmed 1 order, 1 order item, and 0 order messages.
 
+### Post-correction runtime assertions
+
+The corrected migration was then applied to a fresh temporary clone schema, still inside a single Testing transaction, and the following runtime assertions all passed:
+
+- Checkout created an order and item row with both legacy and new amount/price fields populated.
+- Stock reservation reduced the temporary product quantity by the requested amount.
+- A customer message was stored with the customer sender role; after switching the test profile role to admin, an administrator reply was stored with the admin sender role.
+- The allowed order status path pending → processing → shipped → completed succeeded.
+- An invalid completed → cancelled transition was rejected.
+- Cancelling a second reserved order restored stock exactly once; repeating cancellation did not restore it again.
+- An insufficient-stock checkout was rejected and did not change stock.
+
+The full test transaction was rolled back. A follow-up query confirmed the temporary schema was absent and Testing remained at 1 order, 1 order item and 0 order messages. A separate read-only Production check still showed 0 orders, 0 order items, no `create_order_atomic(jsonb)` function and no `order_messages` table. No Production changes were made.
+
 ### Remaining validation
 
-The post-correction legacy-shape rehearsal validates DDL execution and policy/function creation against the inspected legacy column/policy shape. It does not re-run the earlier runtime assertions against the corrected migration, reproduce every Production constraint/trigger/grant, test browser checkout, or verify email delivery. Re-run those runtime assertions against the corrected SQL before declaring the migration fully ready for Production approval. Production remains unmodified.
+These rehearsals provide strong SQL/schema and core RPC-behaviour evidence against a clone of the inspected legacy Production column and policy names. They are not a byte-for-byte clone of every Production constraint, trigger, grant, extension, or dependency. They do not test browser checkout, live email delivery, the deployed Edge Function, or Cloudflare Production settings. Those operational checks remain outstanding and require their separate approval/access gates. Production remains unmodified.
 
 ## Latest verification (1 December 2026)
 
