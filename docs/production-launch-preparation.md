@@ -134,21 +134,21 @@ The current assistant connection cannot read Cloudflare account settings or veri
 
 ## Database migration rehearsal (1 December 2026)
 
-The migration was rehearsed against a temporary legacy-schema clone created inside the Testing Supabase project's transaction. The rehearsal schema used the inspected Production-era `orders` and `order_items` column shapes, the required current product/profile fields, existing policy names, and Supabase Auth identities. The migration's schema references were redirected to that temporary schema for the rehearsal only.
+### Earlier pre-correction runtime rehearsal
 
-Runtime assertions passed for:
-- Atomic checkout creating the order and item rows.
-- Stock reservation reducing available quantity.
-- Customer order messaging and administrator replies.
-- Allowed status progression: pending → processing → shipped → completed.
-- Cancellation restoring the reserved stock exactly once.
-- Insufficient-stock checkout rejection without changing stock.
+An earlier version of the migration was rehearsed against a temporary legacy-schema clone inside a Testing transaction. Runtime assertions passed for atomic checkout, stock reservation, customer/admin order messaging, allowed status progression, cancellation stock restoration, and insufficient-stock rejection. That rehearsal predates the final correction to remove unsupported `public.messages` policy alterations, so its runtime assertions are useful historical evidence but are not treated as final post-correction sign-off.
 
-The entire rehearsal transaction was rolled back. The temporary schema was confirmed absent afterwards. Testing's existing order counts remained unchanged (1 order, 1 item, 0 order messages). Production was not written to; the inspected Production counts remained 32 products, 23 sets, 5 categories, 2 profiles, 0 orders and 0 order items.
+### Post-correction legacy-shape DDL rehearsal
 
-A second idempotency/syntax rehearsal ran the migration against Testing's existing current schema inside a transaction and rolled it back; the existing order counts remained unchanged.
+The corrected migration at PR head `6d0c6b76c81b0d55b8819bb5f82fda7fa66bd225` was executed against a temporary `pr71_rehearsal_20261201` schema inside the Testing Supabase project's transaction. The clone used the inspected Production-era `orders` columns (`id,user_id,total,status,shipping_address,created_at`), `order_items` columns (`id,order_id,card_id,quantity,price_at_purchase`), the dependent product/profile fields required by the migration, and the Production policy names that the migration alters. The migration's `public` schema references were redirected to this temporary schema only.
 
-This is a strong SQL/schema and function-behaviour rehearsal, but it is not a production backup, does not test real browser checkout against Production, and does not verify email delivery. Production remains unmodified.
+The corrected migration completed without SQL errors. The transaction was explicitly rolled back. A follow-up query confirmed the temporary schema was absent and Testing's existing data remained unchanged (1 order, 1 order item, 0 order messages).
+
+A separate post-correction rollback-only execution against Testing's existing current schema also completed without SQL errors. Its follow-up query again confirmed 1 order, 1 order item, and 0 order messages.
+
+### Remaining validation
+
+The post-correction legacy-shape rehearsal validates DDL execution and policy/function creation against the inspected legacy column/policy shape. It does not re-run the earlier runtime assertions against the corrected migration, reproduce every Production constraint/trigger/grant, test browser checkout, or verify email delivery. Re-run those runtime assertions against the corrected SQL before declaring the migration fully ready for Production approval. Production remains unmodified.
 
 ## Latest verification (1 December 2026)
 
