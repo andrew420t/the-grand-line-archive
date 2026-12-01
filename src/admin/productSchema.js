@@ -210,7 +210,7 @@ export function mergeCatalogueScannerFields(currentFields, values) {
   }))
 }
 
-export function buildNewProductPayload(form, setId, includeCardDetails) {
+export function buildNewProductPayload(form, setId, includeCardDetails, publishToArchive = false) {
   const timestamp = new Date().toISOString()
   const id = globalThis.crypto.randomUUID()
   const slugBase = [form.name, form.card_number, form.variant_label]
@@ -231,8 +231,8 @@ export function buildNewProductPayload(form, setId, includeCardDetails) {
     image_url: null,
     featured: Boolean(form.featured),
     condition: form.condition,
-    // New inventory stays private until an admin explicitly posts it.
-    status: PRODUCT_STATUS.PRIVATE,
+    // New inventory stays private unless an administrator explicitly confirms publication.
+    status: publishToArchive ? PRODUCT_STATUS.PUBLIC : PRODUCT_STATUS.PRIVATE,
     created_at: timestamp,
     updated_at: timestamp,
   }
