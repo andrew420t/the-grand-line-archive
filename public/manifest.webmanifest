@@ -12,6 +12,12 @@
   "categories": ["shopping", "books", "productivity"],
   "icons": [
     {
+      "src": "/apple-touch-icon.png?v=2",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "/pwa-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
