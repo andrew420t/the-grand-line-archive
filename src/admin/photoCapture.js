@@ -92,6 +92,8 @@ export function mapCameraCropToCaptureSource(crop, videoWidth, videoHeight, sour
   const [x, y, width, height, vw, vh, sw, sh] = values
   if (vw <= 0 || vh <= 0 || sw <= 0 || sh <= 0 || x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > vw || y + height > vh) return null
 
+  // The crop must preserve the live preview's central field of view, not
+  // stretch the full still image into the live preview's aspect ratio.
   // Still-photo capture may use a 4:3 sensor frame while the live stream is
   // 16:9. Align the still to the live stream's centred field of view before
   // translating the gold guide; direct whole-image scaling would shift y.
