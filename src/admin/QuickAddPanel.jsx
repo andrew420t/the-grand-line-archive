@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, Check, PackagePlus, RotateCcw, Save, Search } from 'lucide-react'
 import { CARD_FIELDS } from './cardParser'
 import {
+  attachLibraryPhotoToProduct,
   ensurePhotoStorageReady,
+  listLibraryPhotos,
   uploadProductPhotos,
 } from './productStorage'
 import { buildNewProductPayload, buildQuickAddFieldUpdate, classifyPrintingDuplicate, EXTENDED_CARD_COLUMNS, resolveSetIdForCode } from './productSchema'
@@ -105,7 +107,7 @@ export default function QuickAddPanel({
   const [imageChoice, setImageChoice] = useState(() => (
     scanFields?.catalogue_reference_image_url?.value || scanFields?.reference_image_url?.value ? 'sample' : 'own'
   ))
-  const showOwnPhotoUpload = !hasCatalogueReferenceImage || imageChoice === 'own' || photos.length > 0
+  const showOwnPhotoUpload = imageChoice === 'own' || (imageChoice === 'sample' && photos.length > 0)
   const [bulkCategoryReady, setBulkCategoryReady] = useState(false)
   useEffect(() => {
     let active = true
@@ -132,6 +134,32 @@ export default function QuickAddPanel({
   const [catalogueError, setCatalogueError] = useState('')
   const [catalogueSearchNotice, setCatalogueSearchNotice] = useState('')
   const [librarySaving, setLibrarySaving] = useState(false)
+  const [libraryPhotos, setLibraryPhotos] = useState([])
+  const [libraryPhotosLoading, setLibraryPhotosLoading] = useState(false)
+  const [libraryPhotosLoaded, setLibraryPhotosLoaded] = useState(false)
+  const [libraryPhotosError, setLibraryPhotosError] = useState('')
+  const libraryPhotosRequest = useRef(false)
+  const [selectedLibraryPhotoPath, setSelectedLibraryPhotoPath] = useState('')
+  const selectedLibraryPhoto = libraryPhotos.find((photo) => photo.path === selectedLibraryPhotoPath) || null
+  useEffect(() => {
+    if (imageChoice !== 'library' || libraryPhotosLoaded || libraryPhotosRequest.current) return
+    libraryPhotosRequest.current = true
+    setLibraryPhotosLoading(true)
+    setLibraryPhotosError('')
+    listLibraryPhotos(user?.id)
+      .then((photosInLibrary) => {
+        setLibraryPhotos(photosInLibrary)
+        if (!photosInLibrary.length) setLibraryPhotosError('Your administrator image library is empty. Upload photographs in Admin → Image Library first.')
+      })
+      .catch((loadError) => {
+        setLibraryPhotosError(loadError.message || 'Could not load your saved image library.')
+      })
+      .finally(() => {
+        setLibraryPhotosLoading(false)
+        setLibraryPhotosLoaded(true)
+      })
+  }, [imageChoice, libraryPhotosLoaded, user?.id])
+
   const setField = (field, value) => {
     setForm((current) => buildQuickAddFieldUpdate(current, field, value, sets))
     // Any change to the candidate card invalidates a prior manual duplicate
@@ -284,13 +312,22 @@ export default function QuickAddPanel({
       return
     }
 
-    const usesOwnPhotographs = !hasCatalogueReferenceImage || imageChoice === 'own'
+    const usesOwnPhotographs = imageChoice === 'own'
+    const usesLibraryPhotograph = imageChoice === 'library'
     const photosForThisProduct = usesOwnPhotographs ? photos : []
     if (hasCatalogueReferenceImage && imageChoice === 'sample' && photos.length > 0) {
       setError('Your own photographs are still queued. Remove them in Photo Review or choose “My own card photo” before saving with the SAMPLE reference image.')
       return
     }
-    if (hasCatalogueReferenceImage && imageChoice === 'own' && !photos.some((photo) => photo.role === 'front')) {
+    if (usesLibraryPhotograph && !selectedLibraryPhoto) {
+      setError('Choose a photograph from your administrator image library before saving.')
+      return
+    }
+    if (usesLibraryPhotograph && photos.length > 0) {
+      setError('Your own photographs are still queued. Clear them or choose “My own card photograph” before using a saved library image.')
+      return
+    }
+    if (usesOwnPhotographs && hasCatalogueReferenceImage && !photos.some((photo) => photo.role === 'front')) {
       setError('Choose “My own card photo” only after adding a Card front photograph. You can switch back to the SAMPLE reference image instead.')
       return
     }
@@ -302,6 +339,16 @@ export default function QuickAddPanel({
     setSuccess('')
     try {
       if (partialProductId) {
+        if (usesLibraryPhotograph && selectedLibraryPhoto) {
+          await attachLibraryPhotoToProduct({ productId: partialProductId, userId: user.id, photo: selectedLibraryPhoto })
+          setSuccess('Saved image linked to the existing product. The form is reset to prevent creating a duplicate product.')
+          setPartialProductId('')
+          setForm(initialProduct())
+          setDuplicateMatches([])
+          setAllowVariant(false)
+          onSaved({ uploadedPhotoIds: [] })
+          return
+        }
         if (!photosForThisProduct.length) {
           throw new Error('The product was already created. Choose “My own card photo” and keep the front photograph queued to retry its upload.')
         }
@@ -421,6 +468,15 @@ export default function QuickAddPanel({
       }
 
       const createdProductId = payload.id
+      if (usesLibraryPhotograph && selectedLibraryPhoto) {
+        try {
+          await attachLibraryPhotoToProduct({ productId: createdProductId, userId: user.id, photo: selectedLibraryPhoto })
+        } catch (photoError) {
+          setPartialProductId(createdProductId)
+          setError('Product ' + createdProductId + ' was saved, but the selected library image was not linked: ' + photoError.message + '. Keep this form open and retry the image linking to avoid creating a duplicate product.')
+          return
+        }
+      }
       if (photosForThisProduct.length) {
         try {
           await savePhotosForProduct(createdProductId, photosForThisProduct)
@@ -543,13 +599,12 @@ export default function QuickAddPanel({
           <label className="form-field"><span>Selling price · GBP *</span><div className="price-input"><span>£</span><input required type="number" min="0" step="0.01" value={form.price_gbp} onChange={(event) => setField('price_gbp', event.target.value)} placeholder="0.00" /></div></label>
           <label className="form-field"><span>Quantity *</span><input required type="number" min="0" step="1" value={form.stock_quantity} onChange={(event) => setField('stock_quantity', event.target.value)} /></label>
         </div>
-        {hasCatalogueReferenceImage && (
-          <section className="quick-add-image-choice" aria-labelledby="quick-add-image-choice-title">
+        <section className="quick-add-image-choice" aria-labelledby="quick-add-image-choice-title">
             <div className="admin-view-heading">
               <div>
                 <p className="eyebrow">STOCK IMAGE CHOICE</p>
                 <h3 id="quick-add-image-choice-title">Which image should the Archive show?</h3>
-                <p className="admin-muted">Choose the catalogue reference image with its SAMPLE watermark, or add your own photograph of the physical card.</p>
+                <p className="admin-muted">Choose the catalogue sample, take a new photograph, or reuse an image already saved in your administrator image library.</p>
               </div>
             </div>
             <div className="quick-add-image-choice__options">
@@ -575,7 +630,27 @@ export default function QuickAddPanel({
                 />
                 <span><strong>Use my own card photograph</strong><small>Upload or capture the physical card. Your front photo becomes the stock image.</small></span>
               </label>
+              <label className={imageChoice === 'library' ? 'quick-add-image-choice__option is-selected' : 'quick-add-image-choice__option'}>
+                <input type="radio" name="quick-add-image-choice" value="library" checked={imageChoice === 'library'} disabled={Boolean(partialProductId)} onChange={() => setImageChoice('library')} />
+                <span><strong>Choose from my image library</strong><small>Reuse a photograph already uploaded to Admin → Image Library.</small></span>
+              </label>
             </div>
+            {imageChoice === 'library' && (
+              <div className="quick-add-library-picker">
+                {libraryPhotosLoading && <p className="admin-muted">Loading saved photographs…</p>}
+                {libraryPhotosError && <p className="form-error" role="alert">{libraryPhotosError}</p>}
+                {libraryPhotos.length > 0 && (
+                  <div className="quick-add-library-picker__grid">
+                    {libraryPhotos.map((photo) => (
+                      <button className={selectedLibraryPhotoPath === photo.path ? 'quick-add-library-picker__item is-selected' : 'quick-add-library-picker__item'} type="button" key={photo.path} aria-pressed={selectedLibraryPhotoPath === photo.path} onClick={() => setSelectedLibraryPhotoPath(photo.path)}>
+                        <img src={photo.url} alt={photo.name || 'Saved card photograph'} loading="lazy" />
+                        <span>{photo.name || 'Saved card photograph'}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {imageChoice === 'sample' && catalogueReferenceImageUrl && (
               <div className="quick-add-image-choice__preview">
                 <img src={catalogueReferenceImageUrl} alt={form.name + ' catalogue reference with SAMPLE watermark'} loading="lazy" />
@@ -585,8 +660,7 @@ export default function QuickAddPanel({
             {imageChoice === 'sample' && photos.length > 0 && (
               <p className="form-error" role="alert">You have {photos.length} own photograph{photos.length === 1 ? '' : 's'} queued. Remove them below or choose “My own card photograph” before saving.</p>
             )}
-          </section>
-        )}
+        </section>
         {showOwnPhotoUpload && (
           <div className="quick-add-photo-section">
             <div className="admin-view-heading">
@@ -600,9 +674,11 @@ export default function QuickAddPanel({
           </div>
         )}
         <div className="quick-add-form__footer">
-          <p>{hasCatalogueReferenceImage && imageChoice === 'sample'
+          <p>{imageChoice === 'sample' && hasCatalogueReferenceImage
             ? 'The catalogue SAMPLE image will be used as the reference image. No stock photograph will be uploaded.'
-            : photos.length + ' photograph' + (photos.length === 1 ? '' : 's') + ' will be linked to this product. Keep a Card front photograph in the review to show it in the public catalogue.'}</p>
+            : imageChoice === 'library'
+              ? 'The selected saved library photograph will be copied and linked to this product.'
+              : photos.length + ' photograph' + (photos.length === 1 ? '' : 's') + ' will be linked to this product. Keep a Card front photograph in the review to show it in the public catalogue.'}</p>
           <button className="button button--gold" type="submit" disabled={busy}>
             <Save size={15} /> {busy ? 'Saving…' : partialProductId ? 'Retry photo linking' : 'Save product'}
           </button>

@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowRight,
   BadgeCheck,
+  BookOpen,
   Box,
   Camera,
   Check,
@@ -39,6 +40,7 @@ import StockPhotographyPanel from './StockPhotographyPanel'
 import ImageLibraryPanel from './ImageLibraryPanel'
 import BulkImportPanel from './BulkImportPanel'
 import BulkCardLookupPanel from './BulkCardLookupPanel'
+import SampleLibraryPanel from './SampleLibraryPanel'
 import OrderConversation from '../OrderConversation'
 import SupportMessages from '../SupportMessages'
 import { findCatalogueMatches, catalogueMatchToForm } from './cardCatalogue'
@@ -59,6 +61,7 @@ const adminSections = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'products', label: 'Products', icon: Package },
   { id: 'add-stock', label: 'Add New Stock', icon: PackagePlus },
+  { id: 'sample-library', label: 'Sample Library', icon: BookOpen },
   { id: 'bulk-import', label: 'Bulk Import', icon: FileSpreadsheet },
   { id: 'bulk-lookup', label: 'Bulk Card Lookup', icon: Search },
   { id: 'scan-card', label: 'Scan Card', icon: ScanLine },
@@ -109,8 +112,10 @@ export default function AdminDashboard({
   const [scanVersion, setScanVersion] = useState(0)
   const [scanMode, setScanMode] = useState('full-card')
   const [rawText, setRawText] = useState('')
+  const [returnToSampleLibrary, setReturnToSampleLibrary] = useState(false)
 
-  const addReferenceCardToStock = (referenceCard) => {
+  const addReferenceCardToStock = (referenceCard, { returnToLibrary = false } = {}) => {
+    setReturnToSampleLibrary(returnToLibrary)
     const preparedFields = buildReferenceLibraryScanFields(referenceCard)
     setScanFields({
       ...blankScanFields(),
@@ -232,6 +237,10 @@ export default function AdminDashboard({
         />
       )}
 
+      <div className="admin-hidden-panel" hidden={activeSection !== 'sample-library'}>
+        <SampleLibraryPanel onUsePrinting={(referenceCard) => addReferenceCardToStock(referenceCard, { returnToLibrary: true })} />
+      </div>
+
       <div className="admin-hidden-panel" hidden={activeSection !== 'add-stock'}>
         <QuickAddPanel
           key={scanVersion}
@@ -253,6 +262,10 @@ export default function AdminDashboard({
             setScanMode('full-card')
             setRawText('')
             onRefreshProducts()
+            if (returnToSampleLibrary) {
+              setReturnToSampleLibrary(false)
+              setActiveSection('sample-library')
+            }
           }}
           onResetScan={() => {
             setScanFields(blankScanFields())
