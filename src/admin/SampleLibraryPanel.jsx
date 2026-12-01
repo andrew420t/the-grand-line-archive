@@ -96,7 +96,7 @@ export default function SampleLibraryPanel({ onUsePrinting }) {
           <span>Search card name or number</span>
           <div className="sample-library__search-input">
             <Search size={16} />
-            <input value={filters.query} onChange={(event) => changeFilter('query', event.target.value)} placeholder="e.g. OP15- yellow / Luffy" />
+            <input value={filters.query} onChange={(event) => changeFilter('query', event.target.value)} placeholder="e.g. OP15-001 / Monkey D. Luffy" />
           </div>
         </div>
         <div className="sample-library__filter-grid">
