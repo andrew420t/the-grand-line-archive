@@ -132,6 +132,14 @@ The current assistant connection cannot read Cloudflare account settings or veri
 - [ ] No shipping checkout is enabled; pickup remains local pickup only.
 - [ ] Rollback plan and post-launch monitoring confirmed.
 
+## Latest verification (1 December 2026)
+
+- PR head `4d1e280c37ac33fbd939eeacff9af3aabcc1251d`.
+- GitHub Actions `Verify application` run #1340 completed successfully: 332 tests passed, 0 failed; lint completed with 20 warnings and 0 errors; production Vite build completed successfully.
+- GitHub Actions `Cloudflare Isolated Preview` run #34 completed successfully as an isolated demo build. The preview Worker configuration/deploy steps were skipped because dedicated preview deployment credentials were not available; this is not evidence of a live preview deployment.
+- Production Supabase remains unchanged.
+- The migration has not been executed against Production or Testing. It still needs a safe schema-level validation before it can be called migration-ready.
+
 ## Explicit approval gates
 
 The owner has explicitly authorised continuing with the launch preparation despite the absence of a Production backup. This does not authorise Production deployment. Any database migration must still be proven compatible and reviewed against the live schema, and the exact migration effects must be reported before execution. Auth, Storage, Edge Function secrets, Cloudflare configuration and Production deployment remain separate operational steps; dashboard-only actions must be identified honestly.
