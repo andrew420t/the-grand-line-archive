@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { filterCatalogueImageEntries, getCatalogueImageFilterOptions } from './catalogueImageFilters.js'
+import { isMissingCatalogueOverridesTable } from './catalogueImageCorrections.js'
 
 const entries = [
   { id: 'op15-yellow-uc', cardNumber: 'OP15-001', setCode: 'OP-15', rarity: 'UC', category: 'Character', colorValues: ['Yellow'], languageCode: 'en' },
@@ -34,4 +35,15 @@ test('Sample Library exposes filter values from the full reference entries', () 
   assert.deepEqual(filters.colors, ['Red', 'Yellow'])
   assert.deepEqual(filters.rarities, ['C', 'UC'])
   assert.deepEqual(filters.languages, ['en', 'jp'])
+})
+
+
+test('Sample Library remains browseable when the optional saved-corrections table is absent', () => {
+  assert.equal(isMissingCatalogueOverridesTable({
+    code: 'PGRST205',
+    message: "Could not find the table 'public.card_catalogue_overrides' in the schema cache",
+  }), true)
+  assert.equal(isMissingCatalogueOverridesTable({ code: '42P01', message: 'relation does not exist' }), true)
+  assert.equal(isMissingCatalogueOverridesTable({ code: '42501', message: 'permission denied' }), false)
+  assert.equal(isMissingCatalogueOverridesTable({ code: 'PGRST204', message: 'column missing' }), false)
 })
