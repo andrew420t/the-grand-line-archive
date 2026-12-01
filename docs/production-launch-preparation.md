@@ -132,6 +132,24 @@ The current assistant connection cannot read Cloudflare account settings or veri
 - [ ] No shipping checkout is enabled; pickup remains local pickup only.
 - [ ] Rollback plan and post-launch monitoring confirmed.
 
+## Database migration rehearsal (1 December 2026)
+
+The migration was rehearsed against a temporary legacy-schema clone created inside the Testing Supabase project's transaction. The rehearsal schema used the inspected Production-era `orders` and `order_items` column shapes, the required current product/profile fields, existing policy names, and Supabase Auth identities. The migration's schema references were redirected to that temporary schema for the rehearsal only.
+
+Runtime assertions passed for:
+- Atomic checkout creating the order and item rows.
+- Stock reservation reducing available quantity.
+- Customer order messaging and administrator replies.
+- Allowed status progression: pending → processing → shipped → completed.
+- Cancellation restoring the reserved stock exactly once.
+- Insufficient-stock checkout rejection without changing stock.
+
+The entire rehearsal transaction was rolled back. The temporary schema was confirmed absent afterwards. Testing's existing order counts remained unchanged (1 order, 1 item, 0 order messages). Production was not written to; the inspected Production counts remained 32 products, 23 sets, 5 categories, 2 profiles, 0 orders and 0 order items.
+
+A second idempotency/syntax rehearsal ran the migration against Testing's existing current schema inside a transaction and rolled it back; the existing order counts remained unchanged.
+
+This is a strong SQL/schema and function-behaviour rehearsal, but it is not a production backup, does not test real browser checkout against Production, and does not verify email delivery. Production remains unmodified.
+
 ## Latest verification (1 December 2026)
 
 - PR head `4d1e280c37ac33fbd939eeacff9af3aabcc1251d`.
