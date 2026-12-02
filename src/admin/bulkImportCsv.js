@@ -138,6 +138,9 @@ export function parseCsv(text) {
   const duplicateHeaders = headers.filter((header, index) => header && headers.indexOf(header) !== index)
   if (duplicateHeaders.length) throw new Error('CSV contains duplicate column headers: ' + [...new Set(duplicateHeaders)].join(', '))
   return rows.slice(1).map((cells, index) => {
+    if (cells.length > headers.length && cells.slice(headers.length).some((value) => String(value || '').trim())) {
+      throw new Error('CSV row ' + (index + 2) + ' has more values than the header row. Check for an unquoted comma or an extra column.')
+    }
     const source = Object.fromEntries(headers.map((header, column) => [header, (cells[column] || '').trim()]))
     const record = {}
     for (const [field, candidates] of Object.entries(aliases)) {
