@@ -125,3 +125,35 @@ test('requires explicit price, quantity, condition and language before bulk impo
     price_gbp: '1.77', stock_quantity: '2', condition: 'Near Mint', language: 'Japanese',
   }), [])
 })
+
+
+test('matches named DON!! stock without inventing a conventional card number', () => {
+  const existing = {
+    name: 'DON!! Card (Jinbe)', card_number: '', set_code: 'PRB-02',
+    variant_label: 'Gold', language: 'Japanese',
+  }
+  const candidate = {
+    name: 'DON!! Card (Jinbe) (Gold)', card_number: '', set_code: 'PRB-02',
+    variant_label: 'DON!! index #13', language: 'JP',
+  }
+  assert.equal(isBulkImportDuplicate(existing, candidate), true)
+})
+
+test('keeps different DON!! indexes, finishes, sets and languages distinct', () => {
+  const existing = {
+    name: 'DON!! Card (Jinbe) (Gold)', card_number: '', set_code: 'PRB-02',
+    variant_label: 'DON!! index #13', language: 'Japanese',
+  }
+  assert.equal(isBulkImportDuplicate(existing, { ...existing, variant_label: 'DON!! index #14' }), false)
+  assert.equal(isBulkImportDuplicate(existing, { ...existing, name: 'DON!! Card (Jinbe) (Foil)', variant_label: 'DON!! index #13' }), false)
+  assert.equal(isBulkImportDuplicate(existing, { ...existing, set_code: 'OP-17' }), false)
+  assert.equal(isBulkImportDuplicate(existing, { ...existing, language: 'English' }), false)
+})
+
+test('does not auto-match generic unnumbered DON!! placeholders', () => {
+  const existing = {
+    name: 'DON!! Card', card_number: '', set_code: 'EB-04',
+    variant_label: 'DON!! unnumbered', language: 'Japanese',
+  }
+  assert.equal(isBulkImportDuplicate(existing, { ...existing }), false)
+})
