@@ -23,28 +23,57 @@ const normalizeImportLanguage = (value) => {
   return language
 }
 
+const getDonIndex = (value) => String(value || '').match(/don\\s*!!?\\s*index\\s*#?\\s*(\\d+)/i)?.[1] || ''
+const isDonRow = (row) => /don\\s*!!/i.test(String(row?.name || '') + ' ' + String(row?.variant_label || ''))
+const normalizeDonName = (value) => normalizeImportIdentity(String(value || '')
+  .replace(/don\\s*!!/gi, '')
+  .replace(/\\bcard\\b/gi, '')
+  .replace(/\\b(gold|foil|parallel|normal|base)\\b/gi, ''))
+const getDonFinish = (row) => {
+  const match = (String(row?.name || '') + ' ' + String(row?.variant_label || '')).match(/\\b(gold|foil|parallel|normal|base)\\b/i)
+  return normalizeImportIdentity(match?.[1] || '')
+}
+
 export function isBulkImportDuplicate(existing, candidate) {
   const cardNumber = normalizeImportIdentity(existing?.card_number)
   const candidateNumber = normalizeImportIdentity(candidate?.card_number)
+  const existingLanguage = normalizeImportLanguage(existing?.language)
+  const candidateLanguage = normalizeImportLanguage(candidate?.language)
+  const sameLanguage = !existingLanguage || !candidateLanguage || existingLanguage === candidateLanguage
+
+  // DON!! entries may have no conventional collector number. Match only when
+  // their set and named artwork/finish are corroborated; never invent a card number.
+  if (!cardNumber && !candidateNumber) {
+    if (!isDonRow(existing) || !isDonRow(candidate)) return false
+    if (normalizeImportIdentity(existing?.set_code) !== normalizeImportIdentity(candidate?.set_code)) return false
+    const existingIndex = getDonIndex(existing?.variant_label)
+    const candidateIndex = getDonIndex(candidate?.variant_label)
+    if (existingIndex && candidateIndex) return existingIndex === candidateIndex && sameLanguage
+    const existingName = normalizeDonName(existing?.name)
+    const candidateName = normalizeDonName(candidate?.name)
+    const existingFinish = getDonFinish(existing)
+    const candidateFinish = getDonFinish(candidate)
+    // Generic unnumbered DON!! placeholders remain manual-review items.
+    if (!existingName || !candidateName || existingName === 'don' || candidateName === 'don') return false
+    return existingName === candidateName && existingFinish === candidateFinish && sameLanguage
+  }
   if (!cardNumber || cardNumber !== candidateNumber) return false
 
   const existingPrintingKey = normalizeImportIdentity(existing?.catalogue_printing_key)
   const candidatePrintingKey = normalizeImportIdentity(candidate?.catalogue_printing_key)
-  const existingLanguage = normalizeImportLanguage(existing?.language)
-  const candidateLanguage = normalizeImportLanguage(candidate?.language)
 
   // Stable catalogue printing identity takes precedence over broad card/set
   // matching, so two distinct printings with the same display variant remain importable.
   if (existingPrintingKey && candidatePrintingKey) {
     if (existingPrintingKey !== candidatePrintingKey) return false
-    return !existingLanguage || !candidateLanguage || existingLanguage === candidateLanguage
+    return sameLanguage
   }
 
   const setCode = normalizeImportIdentity(existing?.set_code)
   const variant = normalizeImportVariant(existing?.variant_label)
   if (setCode !== normalizeImportIdentity(candidate?.set_code)) return false
   if (variant !== normalizeImportVariant(candidate?.variant_label)) return false
-  return !existingLanguage || !candidateLanguage || existingLanguage === candidateLanguage
+  return sameLanguage
 }
 
 
