@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, Archive, Search } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { WANTED_POSTER_AVATARS } from './account/wantedPosterAvatars'
 
 const CHARACTER_COLLECTIONS = [
@@ -25,6 +25,7 @@ const CHARACTER_COLLECTIONS = [
 ]
 
 const posterByKey = new Map(WANTED_POSTER_AVATARS.map((poster) => [poster.key, poster]))
+const formatPrice = (value) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(Number(value) || 0)
 
 function matchesCharacter(product, terms) {
   const searchable = [product.name, product.raw?.name, product.raw?.card_name, product.raw?.character, product.raw?.character_name]
@@ -75,6 +76,7 @@ export function CharacterCollections({ products }) {
 
 export function CharacterArchivePage({ products }) {
   const { characterKey } = useParams()
+  const location = useLocation()
   const character = CHARACTER_COLLECTIONS.find((item) => item.key === characterKey)
   const matchingProducts = useMemo(
     () => character ? products.filter((product) => matchesCharacter(product, character.terms)) : [],
@@ -95,9 +97,9 @@ export function CharacterArchivePage({ products }) {
       {matchingProducts.length ? (
         <div className="character-archive__grid">
           {matchingProducts.map((product) => (
-            <Link className="character-archive-card" key={product.id} to={`/product/${encodeURIComponent(product.id)}`}>
+            <Link className="character-archive-card" key={product.id} to={`/product/${encodeURIComponent(product.id)}`} state={{ from: location.pathname }}>
               <span className="character-archive-card__image">{product.image ? <img src={product.image} alt={product.name} loading="lazy" /> : <Archive size={28} />}</span>
-              <span className="character-archive-card__body"><small>{product.setCode || product.setName || product.category}</small><strong>{product.name}</strong>{product.raw?.card_number && <small>{product.raw.card_number}</small>}<b>View card <ArrowRight size={12} /></b></span>
+              <span className="character-archive-card__body"><small>{product.setCode || product.setName || product.category}</small><strong>{product.name}</strong>{product.raw?.card_number && <small>{product.raw.card_number}</small>}<span className="character-archive-card__price">{formatPrice(product.price)}</span><b>View card <ArrowRight size={12} /></b></span>
             </Link>
           ))}
         </div>

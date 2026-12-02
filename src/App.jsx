@@ -184,6 +184,9 @@ function ProductCard({ product, onAdd, viewMode = 'grid' }) {
 
 function ProductDetailPage({ products, onAdd }) {
   const { productId } = useParams()
+  const location = useLocation()
+  const returnTo = typeof location.state?.from === 'string' && location.state.from.startsWith('/') ? location.state.from : '/shop'
+  const returnLabel = returnTo.startsWith('/character/') ? 'Back to character collection' : 'Back to all cards'
   const product = products.find((item) => String(item.id) === String(productId))
   if (!product) {
     return (
@@ -213,7 +216,7 @@ function ProductDetailPage({ products, onAdd }) {
 
   return (
     <main className="product-detail page-width">
-      <Link className="product-detail__back" to="/shop">← Back to all cards</Link>
+      <Link className="product-detail__back" to={returnTo}>← {returnLabel}</Link>
       <div className="product-detail__layout">
         <div className="product-detail__image-wrap">
           <ProductImage product={product} className="product-detail__image" />
