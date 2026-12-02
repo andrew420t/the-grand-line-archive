@@ -14,6 +14,7 @@ const CHARACTER_COLLECTIONS = [
   { key: 'robin', label: 'Nico Robin', terms: ['nico robin', 'robin', 'ニコ・ロビン', 'ニコロビン'] },
   { key: 'hancock', label: 'Boa Hancock', terms: ['boa hancock', 'hancock', 'ボア・ハンコック'] },
   { key: 'blackbeard', label: 'Marshall D. Teach', terms: ['marshall d. teach', 'blackbeard', 'teach', 'マーシャル・d・ティーチ'] },
+  { key: 'buggy', label: 'Buggy', terms: ['buggy', 'バギー'] },
   { key: 'roger', label: 'Gol D. Roger', terms: ['gol d. roger', 'gol d roger', 'roger', 'ゴール・d・ロジャー'] },
   { key: 'chopper', label: 'Tony Tony Chopper', terms: ['tony tony chopper', 'chopper', 'トニートニー・チョッパー'] },
   { key: 'usopp', label: 'Usopp', terms: ['god usopp', 'usopp', 'ウソップ'] },
@@ -21,6 +22,8 @@ const CHARACTER_COLLECTIONS = [
   { key: 'doflamingo', label: 'Donquixote Doflamingo', terms: ['donquixote doflamingo', 'doflamingo', 'ドンキホーテ・ドフラミンゴ'] },
   { key: 'whitebeard', label: 'Edward Newgate · Whitebeard', terms: ['edward newgate', 'whitebeard', 'newgate', 'エドワード・ニューゲート', '白ひげ'] },
   { key: 'franky', label: 'Franky', terms: ['franky', 'フランキー'] },
+  { key: 'brook', label: 'Brook', terms: ['soul king brook', 'brook', 'ブルック'] },
+  { key: 'jinbe', label: 'Jinbe', terms: ['jinbe', 'jimbei', 'jinbei', 'ジンベエ'] },
   { key: 'kaido', label: 'Kaido', terms: ['kaido', 'kaidou', 'カイドウ'] },
 ]
 
