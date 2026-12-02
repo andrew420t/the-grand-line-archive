@@ -59,6 +59,16 @@ export function validateBulkImportNumericFields(row = {}) {
   return issues
 }
 
+
+export function validateBulkImportRequiredFields(row = {}) {
+  const issues = []
+  if (!String(row.price_gbp ?? '').trim()) issues.push('Selling price missing')
+  if (!String(row.stock_quantity ?? '').trim()) issues.push('Quantity missing')
+  if (!String(row.condition ?? '').trim()) issues.push('Condition missing')
+  if (!String(row.language ?? '').trim()) issues.push('Language missing')
+  return issues
+}
+
 export function parseCsv(text) {
   const rows = []
   let row = [], cell = '', quoted = false, quoteClosed = false
