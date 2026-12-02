@@ -953,6 +953,7 @@ function Storefront() {
       )}
 
       <Routes>
+        <Route path="/character/:characterKey" element={<CharacterArchivePage products={storefrontProducts} />} />
         <Route
           path="/admin/access"
           element={
@@ -1064,7 +1065,9 @@ function Storefront() {
                 </div>
               </section>}
 
-              <CharacterCollections products={storefrontProducts} />\n\n              {homepageSections.has('values') && <section className="promise-section page-width">
+              <CharacterCollections products={storefrontProducts} />
+
+              {homepageSections.has('values') && <section className="promise-section page-width">
                 <div className="promise-heading">
                   <p className="eyebrow">A BETTER KIND OF BOUNTY</p>
                   <h2>Every card has<br /><em>a story. We keep it safe.</em></h2>
