@@ -51,6 +51,7 @@ import { getPublicStorefrontProducts } from './publicProducts'
 import { isAllowedOrderStatusTransition, isValidOrderStatus, orderStatusUpdateFailure } from './orderStatus'
 import './App.css'
 import PreviewDemo from './PreviewDemo.jsx'
+import { CharacterArchivePage, CharacterCollections } from './CharacterCollections.jsx'
 
 const CART_KEY = 'grand-line-archive-cart'
 const currentYear = new Date().getFullYear()
@@ -1063,7 +1064,7 @@ function Storefront() {
                 </div>
               </section>}
 
-              {homepageSections.has('values') && <section className="promise-section page-width">
+              <CharacterCollections products={storefrontProducts} />\n\n              {homepageSections.has('values') && <section className="promise-section page-width">
                 <div className="promise-heading">
                   <p className="eyebrow">A BETTER KIND OF BOUNTY</p>
                   <h2>Every card has<br /><em>a story. We keep it safe.</em></h2>
