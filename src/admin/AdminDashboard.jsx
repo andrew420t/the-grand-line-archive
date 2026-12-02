@@ -12,6 +12,7 @@ import {
   FileSpreadsheet,
   Image,
   ImagePlus,
+  Inbox,
   Layers,
   LayoutDashboard,
   Mail,
@@ -74,6 +75,7 @@ const adminSections = [
   { id: 'orders', label: 'Orders', icon: ClipboardList },
   { id: 'messages', label: 'Messages', icon: MessageCircle },
   { id: 'customers', label: 'Customers', icon: Users },
+  { id: 'account-recovery', label: 'Account Recovery', icon: Inbox },
   { id: 'customisation', label: 'Website Customisation', icon: Palette },
   { id: 'settings', label: 'Settings', icon: Settings },
 ]
@@ -354,8 +356,10 @@ export default function AdminDashboard({
       )}
 
       {activeSection === 'customers' && (
-        <CustomersSection customers={customerSummary} />
+        <CustomersSection customers={customerSummary} orders={orders} />
       )}
+
+      {activeSection === 'account-recovery' && <AccountRecoveryInbox />}
 
       {activeSection === 'customisation' && (
         <CustomisationSection
@@ -1378,12 +1382,128 @@ function OrdersSection({ orders, orderItems, products, user, loading, error, act
   )
 }
 
-function CustomersSection({ customers }) {
+function CustomersSection({ customers, orders }) {
+  const [directory, setDirectory] = useState([])
+  const [busy, setBusy] = useState(true)
+  const [error, setError] = useState('')
+  const [query, setQuery] = useState('')
+
+  const loadDirectory = async () => {
+    if (!supabase) { setError('Supabase is not configured.'); setBusy(false); return }
+    setBusy(true); setError('')
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('admin-customer-directory')
+      if (invokeError) throw invokeError
+      if (data?.error) throw new Error(data.error)
+      setDirectory(Array.isArray(data?.customers) ? data.customers : [])
+    } catch (failure) {
+      setError(failure.message || 'The customer directory could not be loaded.')
+    } finally { setBusy(false) }
+  }
+
+  useEffect(() => { loadDirectory() }, [])
+  const orderCounts = useMemo(() => {
+    const counts = new Map()
+    orders.forEach((order) => {
+      const id = order.user_id || order.customer_id || order.profile_id
+      if (id) counts.set(String(id), (counts.get(String(id)) || 0) + 1)
+    })
+    return counts
+  }, [orders])
+  const visible = directory.filter((customer) => {
+    const value = `${customer.display_name || ''} ${customer.email || ''} ${customer.id || ''}`.toLowerCase()
+    return value.includes(query.toLowerCase())
+  })
+
   return (
     <section className="admin-view">
-      <div className="admin-view-heading"><div><p className="eyebrow">CUSTOMERS</p><h2>Customer order activity.</h2></div></div>
-      <div className="admin-security-note"><ShieldAlert size={16} /><span>Customer IDs below are derived from orders only. No profile email or personal data is queried here.</span></div>
-      {customers.length ? <div className="customer-list">{customers.map((customer) => <article key={customer.id}><span className="customer-avatar"><Users size={16} /></span><div><strong>Customer {String(customer.id).slice(0, 8)}</strong><span>{customer.orders} order{customer.orders === 1 ? '' : 's'}</span></div></article>)}</div> : <EmptyAdminState icon={Users} heading="No customer activity yet." text="Customer summaries will appear after orders are created." />}
+      <div className="admin-view-heading"><div><p className="eyebrow">CUSTOMERS</p><h2>Customer directory.</h2><p>Registered account details and recent sign-in activity.</p></div><button className="button button--outline" type="button" onClick={loadDirectory} disabled={busy}>Refresh directory</button></div>
+      <div className="admin-security-note"><ShieldAlert size={16} /><span>Registered email and last sign-in are retrieved by an administrator-only Edge Function. Passwords and password hashes are never returned or displayed.</span></div>
+      <label className="search-field admin-product-search"><Search size={16} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search customer name or email…" /></label>
+      {error && <div className="error-notice"><ShieldAlert size={15} /><span>{error}</span></div>}
+      {busy ? <div className="loading-state"><span className="loader" />Loading customer directory…</div> : visible.length ? (
+        <div className="customer-list customer-directory-list">{visible.map((customer) => {
+          const count = orderCounts.get(String(customer.id)) || 0
+          return <article key={customer.id}>
+            <span className="customer-avatar"><Users size={16} /></span>
+            <div className="customer-directory__details">
+              <strong>{customer.display_name || 'Name not provided'}</strong>
+              <span><Mail size={13} /> {customer.email || 'No email recorded'}</span>
+              <span>Last login: {customer.last_sign_in_at ? new Date(customer.last_sign_in_at).toLocaleString('en-GB') : 'Never signed in / not recorded'}</span>
+              <span>Joined: {customer.created_at ? new Date(customer.created_at).toLocaleDateString('en-GB') : 'Not recorded'} · {count} order{count === 1 ? '' : 's'}</span>
+            </div>
+          </article>
+        })}</div>
+      ) : <EmptyAdminState icon={Users} heading="No customer accounts found." text="Registered customer accounts will appear here once the directory is available." />}
+      <p className="admin-muted">{directory.length} registered customer account{directory.length === 1 ? '' : 's'} returned. This view does not expose credentials.</p>
+    </section>
+  )
+}
+
+function AccountRecoveryInbox() {
+  const [requests, setRequests] = useState([])
+  const [busy, setBusy] = useState(true)
+  const [savingId, setSavingId] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [drafts, setDrafts] = useState({})
+
+  const loadRequests = async () => {
+    if (!supabase) { setError('Supabase is not configured.'); setBusy(false); return }
+    setBusy(true); setError('')
+    try {
+      const { data, error: queryError } = await supabase.from('account_recovery_requests')
+        .select('id,display_name,contact_email,details,status,admin_response,created_at,resolved_at')
+        .order('created_at', { ascending: false })
+      if (queryError) throw queryError
+      setRequests(data || [])
+      setDrafts((current) => Object.fromEntries((data || []).map((request) => [request.id, {
+        status: request.status || 'pending',
+        response: current[request.id]?.response ?? request.admin_response ?? '',
+      }])))
+    } catch (failure) {
+      setError(failure.message || 'The recovery inbox could not be loaded. Confirm the account recovery migration is applied in the Testing project.')
+    } finally { setBusy(false) }
+  }
+
+  useEffect(() => { loadRequests() }, [])
+
+  const saveRequest = async (request) => {
+    const draft = drafts[request.id] || {}
+    setSavingId(request.id); setError(''); setNotice('')
+    try {
+      const status = draft.status || 'pending'
+      const { error: updateError } = await supabase.from('account_recovery_requests').update({
+        status,
+        admin_response: String(draft.response || '').trim() || null,
+        resolved_at: ['resolved', 'closed'].includes(status) ? (request.resolved_at || new Date().toISOString()) : null,
+      }).eq('id', request.id)
+      if (updateError) throw updateError
+      setNotice(`Recovery request from ${request.display_name} updated.`)
+      await loadRequests()
+    } catch (failure) {
+      setError(failure.message || 'The recovery request could not be saved.')
+    } finally { setSavingId('') }
+  }
+
+  return (
+    <section className="admin-view">
+      <div className="admin-view-heading"><div><p className="eyebrow">ACCOUNT RECOVERY</p><h2>Forgotten email requests.</h2><p>Review customer requests and record a response or resolution.</p></div><button className="button button--outline" type="button" onClick={loadRequests} disabled={busy}>Refresh inbox</button></div>
+      <div className="admin-security-note"><ShieldAlert size={16} /><span>Verify the requester’s identity before disclosing an account email or changing account details. Never ask for or reveal a password. Responses are recorded here; this inbox does not automatically email the customer.</span></div>
+      {error && <div className="error-notice"><ShieldAlert size={15} /><span>{error}</span></div>}
+      {notice && <div className="success-notice"><Check size={15} /><span>{notice}</span></div>}
+      {busy ? <div className="loading-state"><span className="loader" />Loading recovery requests…</div> : requests.length ? (
+        <div className="admin-order-list">{requests.map((request) => {
+          const draft = drafts[request.id] || { status: request.status || 'pending', response: request.admin_response || '' }
+          return <article className="admin-order account-recovery-request" key={request.id}>
+            <div className="admin-order__top"><div><span className="eyebrow">REQUEST · {new Date(request.created_at).toLocaleString('en-GB')}</span><strong>{request.display_name}</strong><span>{request.contact_email}</span></div><span className="admin-role">{request.status}</span></div>
+            {request.details && <p>{request.details}</p>}
+            <label className="form-field"><span>Request status</span><select value={draft.status} onChange={(event) => setDrafts((current) => ({ ...current, [request.id]: { ...draft, status: event.target.value } }))}><option value="pending">Pending</option><option value="reviewing">Reviewing</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></label>
+            <label className="form-field"><span>Admin notes / response (saved to this request)</span><textarea rows="3" maxLength={2000} value={draft.response} onChange={(event) => setDrafts((current) => ({ ...current, [request.id]: { ...draft, response: event.target.value } }))} placeholder="Record identity checks, actions taken or the response sent to the customer…" /></label>
+            <button className="button button--gold" type="button" disabled={savingId === request.id} onClick={() => saveRequest(request)}>{savingId === request.id ? 'Saving…' : 'Save request update'}</button>
+          </article>
+        })}</div>
+      ) : <EmptyAdminState icon={Inbox} heading="No recovery requests yet." text="Customer forgotten-email requests will appear here." />}
     </section>
   )
 }
