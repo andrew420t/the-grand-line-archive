@@ -30,8 +30,15 @@ const normalizeDonName = (value) => normalizeImportIdentity(String(value || '')
   .replace(/\bcard\b/gi, '')
   .replace(/\b(gold|foil|parallel|normal|base)\b/gi, ''))
 const getDonFinishes = (row) => {
-  const values = (String(row?.name || '') + ' ' + String(row?.variant_label || '')).match(/\b(gold|foil|parallel|normal|base)\b/gi) || []
-  return [...new Set(values.map((value) => ['normal', 'base'].includes(value.toLowerCase()) ? 'normal' : normalizeImportIdentity(value)))]
+  const values = (String(row?.name || '') + ' ' + String(row?.variant_label || '')).match(/\\b(gold|foil|parallel|normal|base)\\b/gi) || []
+  const finishes = new Set(values.map((value) => ['normal', 'base'].includes(value.toLowerCase()) ? 'normal' : normalizeImportIdentity(value)))
+  // "Parallel Foil" is one compound printing label, not two conflicting finishes.
+  if (finishes.has('parallel') && finishes.has('foil')) {
+    finishes.delete('parallel')
+    finishes.delete('foil')
+    finishes.add('parallelfoil')
+  }
+  return [...finishes]
 }
 
 export function isBulkImportDuplicate(existing, candidate) {
