@@ -145,6 +145,10 @@ test('keeps different DON!! indexes, finishes, sets and languages distinct', () 
     variant_label: 'DON!! index #13', language: 'Japanese',
   }
   assert.equal(isBulkImportDuplicate(existing, { ...existing, variant_label: 'DON!! index #14' }), false)
+  // A legacy named DON!! record has no index: do not infer that it is index #14
+  // merely because the artwork name and finish happen to match.
+  const legacyGold = { name: 'DON!! Card (Jinbe)', card_number: '', set_code: 'PRB-02', variant_label: 'Gold', language: 'Japanese' }
+  assert.equal(isBulkImportDuplicate(legacyGold, { ...existing, variant_label: 'DON!! index #14' }), false)
   assert.equal(isBulkImportDuplicate(existing, { ...existing, name: 'DON!! Card (Jinbe) (Foil)', variant_label: 'DON!! index #13' }), false)
   assert.equal(isBulkImportDuplicate(existing, { ...existing, set_code: 'OP-17' }), false)
   assert.equal(isBulkImportDuplicate(existing, { ...existing, language: 'English' }), false)
