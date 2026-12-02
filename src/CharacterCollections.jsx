@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, Archive, Search } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { WANTED_POSTER_AVATARS } from './account/wantedPosterAvatars'
@@ -35,10 +35,12 @@ function matchesCharacter(product, terms) {
 
 function CharacterPoster({ character }) {
   const poster = posterByKey.get(character.key)
+  const [failed, setFailed] = useState(false)
+  const showImage = Boolean(poster?.imageUrl) && !failed
   return (
-    <span className={`character-collections__poster ${poster?.imageUrl ? '' : 'character-collections__poster--fallback'}`}>
-      {poster?.imageUrl ? (
-        <img src={poster.imageUrl} alt={`${character.label} wanted poster`} loading="lazy" referrerPolicy="no-referrer" />
+    <span className={`character-collections__poster ${showImage ? '' : 'character-collections__poster--fallback'}`}>
+      {showImage ? (
+        <img src={poster.imageUrl} alt={`${character.label} wanted poster`} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
       ) : (
         <span className="character-collections__poster-fallback">
           <small>WANTED</small><strong>{character.label}</strong><small>DEAD OR ALIVE</small>
