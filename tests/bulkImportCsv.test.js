@@ -175,3 +175,17 @@ test('does not auto-match generic unnumbered DON!! placeholders', () => {
   }
   assert.equal(isBulkImportDuplicate(existing, { ...existing }), false)
 })
+
+
+test('reads an explicit DON!! index from the product name when variant metadata is absent', () => {
+  const existing = {
+    name: 'DON!! Card (Jinbe) — Index #13', card_number: '', set_code: 'PRB-02',
+    variant_label: 'Gold', language: 'Japanese',
+  }
+  const candidate = {
+    name: 'DON!! Card (Jinbe) — Index #13', card_number: '', set_code: 'PRB-02',
+    variant_label: 'Gold', language: 'JP',
+  }
+  assert.equal(isBulkImportDuplicate(existing, candidate), true)
+  assert.equal(isBulkImportDuplicate(existing, { ...candidate, name: 'DON!! Card (Jinbe) — Index #14' }), false)
+})
