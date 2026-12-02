@@ -51,6 +51,7 @@ import { getPublicStorefrontProducts } from './publicProducts'
 import { isAllowedOrderStatusTransition, isValidOrderStatus, orderStatusUpdateFailure } from './orderStatus'
 import './App.css'
 import PreviewDemo from './PreviewDemo.jsx'
+import { CharacterArchivePage, CharacterCollections } from './CharacterCollections.jsx'
 
 const CART_KEY = 'grand-line-archive-cart'
 const currentYear = new Date().getFullYear()
@@ -952,6 +953,7 @@ function Storefront() {
       )}
 
       <Routes>
+        <Route path="/character/:characterKey" element={<CharacterArchivePage products={storefrontProducts} />} />
         <Route
           path="/admin/access"
           element={
@@ -1062,6 +1064,8 @@ function Storefront() {
                   </div>
                 </div>
               </section>}
+
+              <CharacterCollections products={storefrontProducts} />
 
               {homepageSections.has('values') && <section className="promise-section page-width">
                 <div className="promise-heading">
