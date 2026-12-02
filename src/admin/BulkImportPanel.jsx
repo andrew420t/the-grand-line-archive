@@ -32,6 +32,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
     const matchingSet = sets.find((set) => String(set.id) === String(matchingSetId))
     const matchingCategory = categories.find((category) => String(category.name || '').toLowerCase() === String(row.category_name || '').toLowerCase())
     const duplicate = products.find((product) => isBulkImportDuplicate({
+      name: product.name || product.raw?.name,
       card_number: product.raw?.card_number,
       set_code: product.setCode || product.raw?.set_code,
       variant_label: product.raw?.variant_label,
@@ -137,8 +138,8 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
       // possibly stale catalogue snapshot. Paginate so large inventories don't
       // hide duplicates past the API's first page.
       const duplicateColumns = usesExtended
-        ? 'id,card_number,set_id,variant_label,language,catalogue_match_id,catalogue_printing_key'
-        : 'id,card_number,set_id'
+        ? 'id,name,card_number,set_id,variant_label,language,catalogue_match_id,catalogue_printing_key'
+        : 'id,name,card_number,set_id'
       const existingRows = []
       let existingOffset = 0
       const existingPageSize = 1000
@@ -154,6 +155,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
         existingOffset += existingPageSize
       }
       const existingForDuplicateCheck = existingRows.map((product) => ({
+        name: product.name || '',
         card_number: product.card_number,
         set_code: sets.find((set) => String(set.id) === String(product.set_id))?.code || '',
         variant_label: product.variant_label || '',
@@ -185,6 +187,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
         else {
           result.imported += 1
           existingForDuplicateCheck.push({
+            name: row.name,
             card_number: row.card_number,
             set_code: row.matchingSet?.code || row.set_code,
             variant_label: row.variant_label || '',
