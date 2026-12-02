@@ -29,9 +29,9 @@ const normalizeDonName = (value) => normalizeImportIdentity(String(value || '')
   .replace(/don\s*!!/gi, '')
   .replace(/\bcard\b/gi, '')
   .replace(/\b(gold|foil|parallel|normal|base)\b/gi, ''))
-const getDonFinish = (row) => {
-  const match = (String(row?.name || '') + ' ' + String(row?.variant_label || '')).match(/\b(gold|foil|parallel|normal|base)\b/i)
-  return normalizeImportIdentity(match?.[1] || '')
+const getDonFinishes = (row) => {
+  const values = (String(row?.name || '') + ' ' + String(row?.variant_label || '')).match(/\b(gold|foil|parallel|normal|base)\b/gi) || []
+  return [...new Set(values.map((value) => ['normal', 'base'].includes(value.toLowerCase()) ? 'normal' : normalizeImportIdentity(value)))]
 }
 
 export function isBulkImportDuplicate(existing, candidate) {
@@ -52,19 +52,21 @@ export function isBulkImportDuplicate(existing, candidate) {
       if (!existingIndex || !candidateIndex || existingIndex !== candidateIndex || !sameLanguage) return false
       const existingName = normalizeDonName(existing?.name)
       const candidateName = normalizeDonName(candidate?.name)
-      const existingFinish = getDonFinish(existing)
-      const candidateFinish = getDonFinish(candidate)
+      const existingFinishes = getDonFinishes(existing)
+      const candidateFinishes = getDonFinishes(candidate)
+      const existingFinishConflict = existingFinishes.length > 1
+      const candidateFinishConflict = candidateFinishes.length > 1
       const namesAgree = (!existingName && !candidateName) || (Boolean(existingName) && existingName === candidateName)
-      const finishesAgree = (!existingFinish && !candidateFinish) || (Boolean(existingFinish) && existingFinish === candidateFinish)
+      const finishesAgree = !existingFinishConflict && !candidateFinishConflict && (!existingFinishes.length || !candidateFinishes.length || existingFinishes[0] === candidateFinishes[0])
       return namesAgree && finishesAgree
     }
     const existingName = normalizeDonName(existing?.name)
     const candidateName = normalizeDonName(candidate?.name)
-    const existingFinish = getDonFinish(existing)
-    const candidateFinish = getDonFinish(candidate)
+    const existingFinishes = getDonFinishes(existing)
+    const candidateFinishes = getDonFinishes(candidate)
     // Generic unnumbered DON!! placeholders remain manual-review items.
     if (!existingName || !candidateName || existingName === 'don' || candidateName === 'don') return false
-    return existingName === candidateName && existingFinish === candidateFinish && sameLanguage
+    return existingName === candidateName && existingFinishes.length <= 1 && candidateFinishes.length <= 1 && (!existingFinishes.length || !candidateFinishes.length || existingFinishes[0] === candidateFinishes[0]) && sameLanguage
   }
   if (!cardNumber || cardNumber !== candidateNumber) return false
 
