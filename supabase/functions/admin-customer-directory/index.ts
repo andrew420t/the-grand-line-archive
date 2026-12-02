@@ -19,7 +19,7 @@ Deno.serve(async (request: Request) => {
   if (!baseUrl || !serviceKey || !publicKey) return json({ error: 'Customer directory service is not configured.' }, 503)
 
   const authorization = request.headers.get('authorization') || ''
-  if (!/^Bearer\\s+\\S+/i.test(authorization)) return json({ error: 'Administrator sign-in is required.' }, 401)
+  if (!/^Bearer\s+\S+/i.test(authorization)) return json({ error: 'Administrator sign-in is required.' }, 401)
 
   const authResponse = await fetch(`${baseUrl}/auth/v1/user`, {
     headers: { apikey: publicKey, Authorization: authorization },
