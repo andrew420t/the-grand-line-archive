@@ -177,6 +177,18 @@ test('does not auto-match generic unnumbered DON!! placeholders', () => {
 })
 
 
+test('rejects DON!! records when name and variant metadata conflict on finish', () => {
+  const existing = {
+    name: 'DON!! Card (Jinbe) (Gold)', card_number: '', set_code: 'PRB-02',
+    variant_label: 'DON!! index #13 Foil', language: 'Japanese',
+  }
+  const candidate = {
+    name: 'DON!! Card (Jinbe) (Gold)', card_number: '', set_code: 'PRB-02',
+    variant_label: 'DON!! index #13 Gold', language: 'JP',
+  }
+  assert.equal(isBulkImportDuplicate(existing, candidate), false)
+})
+
 test('reads an explicit DON!! index from the product name when variant metadata is absent', () => {
   const existing = {
     name: 'DON!! Card (Jinbe) — Index #13', card_number: '', set_code: 'PRB-02',
