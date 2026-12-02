@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseCsv, isBulkImportDuplicate, validateBulkImportNumericFields } from '../src/admin/bulkImportCsv.js'
+import { parseCsv, isBulkImportDuplicate, validateBulkImportNumericFields, validateBulkImportRequiredFields } from '../src/admin/bulkImportCsv.js'
 
 test('maps standard and extended card columns from the import CSV', () => {
   const rows = parseCsv(`Card Name,Card Number,Set Code,Counter,Trigger Text,Attributes
@@ -111,4 +111,17 @@ test('builds a clean CSV template with the supported import headers', async () =
   assert.equal(template.includes('preferCatalogueValue'), false)
   assert.equal(BULK_IMPORT_TEMPLATE_HEADERS.includes('catalogue_printing_key'), false)
   assert.equal(BULK_IMPORT_TEMPLATE_HEADERS.at(-1), 'attributes')
+})
+
+
+test('requires explicit price, quantity, condition and language before bulk import', () => {
+  assert.deepEqual(validateBulkImportRequiredFields({
+    price_gbp: '', stock_quantity: '', condition: '', language: '',
+  }), ['Selling price missing', 'Quantity missing', 'Condition missing', 'Language missing'])
+  assert.deepEqual(validateBulkImportRequiredFields({
+    price_gbp: '0', stock_quantity: '0', condition: 'Near Mint', language: 'Japanese',
+  }), [])
+  assert.deepEqual(validateBulkImportRequiredFields({
+    price_gbp: '1.77', stock_quantity: '2', condition: 'Near Mint', language: 'Japanese',
+  }), [])
 })
