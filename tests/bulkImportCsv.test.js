@@ -44,10 +44,10 @@ test('requires a header and at least one data row', () => {
 
 test('rejects unquoted commas or unexpected extra CSV values instead of silently shifting card fields', () => {
   assert.throws(
-    () => parseCsv('name,card_number,price_gbp\\nBlack Vortex,OP09-097,foil,2.46'),
+    () => parseCsv('name,card_number,price_gbp\nBlack Vortex,OP09-097,foil,2.46'),
     /more values than the header row/i,
   )
-  assert.equal(parseCsv('name,card_number\\nLuffy,OP01-001,\\n')[0].card_number, 'OP01-001')
+  assert.equal(parseCsv('name,card_number\nLuffy,OP01-001,\n')[0].card_number, 'OP01-001')
 })
 
 test('duplicate identity normalizes set codes and detects same-language printing', () => {
