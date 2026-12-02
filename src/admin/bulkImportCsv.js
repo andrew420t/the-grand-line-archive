@@ -23,14 +23,14 @@ const normalizeImportLanguage = (value) => {
   return language
 }
 
-const getDonIndex = (value) => String(value || '').match(/don\\s*!!?\\s*index\\s*#?\\s*(\\d+)/i)?.[1] || ''
-const isDonRow = (row) => /don\\s*!!/i.test(String(row?.name || '') + ' ' + String(row?.variant_label || ''))
+const getDonIndex = (value) => String(value || '').match(/don\s*!!?\s*index\s*#?\s*(\d+)/i)?.[1] || ''
+const isDonRow = (row) => /don\s*!!/i.test(String(row?.name || '') + ' ' + String(row?.variant_label || ''))
 const normalizeDonName = (value) => normalizeImportIdentity(String(value || '')
-  .replace(/don\\s*!!/gi, '')
-  .replace(/\\bcard\\b/gi, '')
-  .replace(/\\b(gold|foil|parallel|normal|base)\\b/gi, ''))
+  .replace(/don\s*!!/gi, '')
+  .replace(/\bcard\b/gi, '')
+  .replace(/\b(gold|foil|parallel|normal|base)\b/gi, ''))
 const getDonFinish = (row) => {
-  const match = (String(row?.name || '') + ' ' + String(row?.variant_label || '')).match(/\\b(gold|foil|parallel|normal|base)\\b/i)
+  const match = (String(row?.name || '') + ' ' + String(row?.variant_label || '')).match(/\b(gold|foil|parallel|normal|base)\b/i)
   return normalizeImportIdentity(match?.[1] || '')
 }
 
