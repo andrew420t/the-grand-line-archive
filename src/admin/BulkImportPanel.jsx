@@ -4,8 +4,7 @@ import { supabase } from '../lib/supabase'
 import { buildNewProductPayload, EXTENDED_CARD_COLUMNS, resolveSetIdForCode } from './productSchema'
 import { findCatalogueMatches, catalogueMatchToForm } from './cardCatalogue'
 import CatalogueMatchCard from './CatalogueMatchCard'
-import { parseCsv, isBulkImportDuplicate, validateBulkImportNumericFields, preferCatalogueValue, hasExtendedCardValues, buildBulkImportTemplateCsv } from './bulkImportCsv'
-import ArchivePublicationControl from './ArchivePublicationControl'
+import { parseCsv, isBulkImportDuplicate, validateBulkImportNumericFields, validateBulkImportRequiredFields, preferCatalogueValue, hasExtendedCardValues, buildBulkImportTemplateCsv } from './bulkImportCsv'
 
 function downloadTemplate() {
   const url = URL.createObjectURL(new Blob([buildBulkImportTemplateCsv()], { type: 'text/csv;charset=utf-8' }))
@@ -24,7 +23,6 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
   const [report, setReport] = useState(null)
   const [error, setError] = useState('')
   const [includeDuplicates, setIncludeDuplicates] = useState(false)
-  const [publishImported, setPublishImported] = useState(false)
   const [schemaReady, setSchemaReady] = useState(false)
   const [catalogueMatches, setCatalogueMatches] = useState({})
   const [catalogueLoadingRow, setCatalogueLoadingRow] = useState(null)
@@ -34,6 +32,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
     const matchingSet = sets.find((set) => String(set.id) === String(matchingSetId))
     const matchingCategory = categories.find((category) => String(category.name || '').toLowerCase() === String(row.category_name || '').toLowerCase())
     const duplicate = products.find((product) => isBulkImportDuplicate({
+      name: product.name || product.raw?.name,
       card_number: product.raw?.card_number,
       set_code: product.setCode || product.raw?.set_code,
       variant_label: product.raw?.variant_label,
@@ -44,6 +43,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
     const issues = []
     if (!row.name.trim()) issues.push('Card name missing')
     if (row.set_code && !matchingSet) issues.push('Set code not found in site sets')
+    issues.push(...validateBulkImportRequiredFields(row))
     issues.push(...validateBulkImportNumericFields(row))
     if (duplicate) issues.push('Possible duplicate already in stock')
     if (duplicateInFile) issues.push('Duplicate row earlier in this CSV')
@@ -52,7 +52,14 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
 
   // Unknown set codes are warnings, not blockers: cards can still be imported
   // without a linked set, and their card_number is retained.
-  const readyRows = prepared.filter((row) => !row.issues.some((issue) => ['Card name missing', 'Invalid price', 'Invalid quantity'].includes(issue)) && (includeDuplicates || (!row.duplicate && !row.duplicateInFile)))
+  const readyRows = prepared.filter((row) => {
+    const blockingIssues = row.issues.filter((issue) => ![
+      'Set code not found in site sets',
+      'Possible duplicate already in stock',
+      'Duplicate row earlier in this CSV',
+    ].includes(issue))
+    return blockingIssues.length === 0 && (includeDuplicates || (!row.duplicate && !row.duplicateInFile))
+  })
 
 
   const lookupRow = async (row) => {
@@ -102,7 +109,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
   }
 
   const loadFile = async (file) => {
-    setError(''); setReport(null); setPublishImported(false)
+    setError(''); setReport(null)
     try {
       if (!file || !file.name.toLowerCase().endsWith('.csv')) throw new Error('Please upload a CSV file. In Excel, use Save As → CSV.')
       const parsed = parseCsv(await file.text())
@@ -113,6 +120,10 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
   const importRows = async () => {
     if (!supabase || !user) { setError('Administrator sign-in is required.'); return }
     if (!readyRows.length) { setError('There are no valid rows ready to import.'); return }
+    if (readyRows.some((row) => !String(row.price_gbp ?? '').trim() || !String(row.stock_quantity ?? '').trim() || !String(row.condition ?? '').trim() || !String(row.language ?? '').trim())) {
+      setError('Every imported card must have an explicit price, quantity, condition and language. No rows were imported.')
+      return
+    }
     if (importLock.current) return
     importLock.current = true
     setBusy(true); setError(''); setReport(null)
@@ -127,8 +138,8 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
       // possibly stale catalogue snapshot. Paginate so large inventories don't
       // hide duplicates past the API's first page.
       const duplicateColumns = usesExtended
-        ? 'id,card_number,set_id,variant_label,language,catalogue_match_id,catalogue_printing_key'
-        : 'id,card_number,set_id'
+        ? 'id,name,card_number,set_id,variant_label,language,catalogue_match_id,catalogue_printing_key'
+        : 'id,name,card_number,set_id'
       const existingRows = []
       let existingOffset = 0
       const existingPageSize = 1000
@@ -144,6 +155,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
         existingOffset += existingPageSize
       }
       const existingForDuplicateCheck = existingRows.map((product) => ({
+        name: product.name || '',
         card_number: product.card_number,
         set_code: sets.find((set) => String(set.id) === String(product.set_id))?.code || '',
         variant_label: product.variant_label || '',
@@ -162,18 +174,20 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
         const form = {
           name: row.name, description: row.description, card_number: row.card_number, rarity: row.rarity,
           color: row.color, power: row.power === '-' ? '' : row.power, cost: row.cost === '-' ? '' : row.cost, card_type: row.card_type, effect_text: row.effect_text,
-          language: row.language, classification: row.classification, counter: row.counter === '-' ? '' : row.counter, trigger_text: row.trigger_text, attributes: row.attributes, condition: row.condition || 'Near Mint',
-          price_gbp: row.price_gbp === '' ? '0' : row.price_gbp, stock_quantity: row.stock_quantity === '' ? '1' : row.stock_quantity,
+          language: row.language, classification: row.classification, counter: row.counter === '-' ? '' : row.counter, trigger_text: row.trigger_text, attributes: row.attributes, condition: row.condition,
+          price_gbp: row.price_gbp, stock_quantity: row.stock_quantity,
           category_id: row.matchingCategory?.id || '', variant_label: row.variant_label, featured: false,
           catalogue_match_id: row.catalogue_match_id || '', catalogue_printing_key: row.catalogue_printing_key || '',
           catalogue_reference_image_url: row.catalogue_reference_image_url || '', catalogue_reference_image_source: row.catalogue_reference_image_source || '',
         }
-        const payload = buildNewProductPayload(form, row.matchingSet?.id || '', usesExtended, publishImported)
+        // CSV import never publishes directly: a real seller photograph must be attached and reviewed first.
+        const payload = buildNewProductPayload(form, row.matchingSet?.id || '', usesExtended, false)
         const insert = await supabase.from('products').insert(payload)
         if (insert.error) result.failures.push({ row: row._row, name: row.name, error: insert.error.message })
         else {
           result.imported += 1
           existingForDuplicateCheck.push({
+            name: row.name,
             card_number: row.card_number,
             set_code: row.matchingSet?.code || row.set_code,
             variant_label: row.variant_label || '',
@@ -184,7 +198,6 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
         }
       }
       setReport(result)
-      setPublishImported(false)
       if (result.imported) onSaved()
     } catch (e) { setError(e.message || 'Bulk import failed unexpectedly.') }
     finally { importLock.current = false; setBusy(false) }
@@ -193,7 +206,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
   return (
     <section className="admin-view bulk-import-view">
       <div className="admin-view-heading"><div><p className="eyebrow">BULK INVENTORY IMPORT</p><h2>Bring cards into the archive.</h2></div></div>
-      <p className="admin-muted">Upload a CSV exported from Excel. This import creates product records and quantities; card images can be added later in Stock Photography. Rows with missing prices are saved as inactive at £0 so they are not published accidentally. Duplicate rows within the CSV and existing inventory matches are flagged for review.</p>
+      <p className="admin-muted">Upload a CSV exported from Excel. This import creates private inventory records only. Every row must include an explicit GBP price, quantity, condition and language; blank values are held for review rather than guessed. CSV import does not attach a product photograph or publish to the public Archive. Add and review a clean seller photograph in Stock Photography, then publish the product from its editor.</p>
       <div className="bulk-import-actions">
         <button className="button button--outline" type="button" onClick={downloadTemplate}><Download size={15}/> Download CSV template</button>
         <label className="button button--gold bulk-import-file"><Upload size={15}/> Choose CSV file<input type="file" accept=".csv,text/csv" onChange={(event) => loadFile(event.target.files?.[0])}/></label>
@@ -203,19 +216,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
       {prepared.length > 0 && <>
         <div className="bulk-import-summary"><strong>{readyRows.length} ready</strong><span>{prepared.filter((row) => row.issues.length).length} flagged for review · {prepared.filter((row) => row.duplicate || row.duplicateInFile).length} possible duplicates</span></div>
         <label className="check-field"><input type="checkbox" checked={includeDuplicates} onChange={(event) => setIncludeDuplicates(event.target.checked)}/><span>Override duplicate checks (creates separate records; use only when intentional)</span></label>
-        {readyRows.length > 0 && (
-          <ArchivePublicationControl
-            checked={publishImported}
-            onChange={setPublishImported}
-            disabled={busy}
-            label="Post imported cards straight to the public Archive"
-            description={`If confirmed, all ${readyRows.length} reviewed cards that import successfully will be visible to customers.`}
-            confirmTitle={`Post all ${readyRows.length} imported cards to the public Archive?`}
-            confirmDescription="Every card in this reviewed batch that imports successfully will be made active and visible to customers. You can make individual cards private again from Products."
-            confirmLabel="Yes, publish this batch"
-          />
-        )}
-        <div className="bulk-import-table-wrap"><table className="bulk-import-table"><thead><tr><th>Row</th><th>Card</th><th>Number</th><th>Set</th><th>Rarity</th><th>Qty</th><th>Price</th><th>Review</th></tr></thead><tbody>{prepared.map((row) => <tr key={row._row}><td>{row._row}</td><td>{row.name || '—'}</td><td>{row.card_number || '—'}</td><td>{row.matchingSet?.name || row.set_code || '—'}</td><td>{row.rarity || '—'}</td><td>{row.stock_quantity || '1'}</td><td>{row.price_gbp || '£0 inactive'}</td><td>{row.issues.length ? row.issues.join('; ') : 'Ready'}{row.card_number && <div className="bulk-catalogue-tools"><button className="text-button" type="button" disabled={catalogueLoadingRow === row._row} onClick={() => lookupRow(row)}>{catalogueLoadingRow === row._row ? 'Looking up…' : 'Find card details'}</button>{catalogueMatches[row._row]?.length > 0 && <div className="bulk-catalogue-match-list">{catalogueMatches[row._row].map((match) => <CatalogueMatchCard key={match.id} match={match} onUseDetails={() => applyRowMatch(row, match)} useLabel="Use details" compact />)}</div>}</div>}</td></tr>)}</tbody></table></div>
+        <div className="bulk-import-table-wrap"><table className="bulk-import-table"><thead><tr><th>Row</th><th>Card</th><th>Number</th><th>Set</th><th>Rarity</th><th>Qty</th><th>Price</th><th>Review</th></tr></thead><tbody>{prepared.map((row) => <tr key={row._row}><td>{row._row}</td><td>{row.name || '—'}</td><td>{row.card_number || '—'}</td><td>{row.matchingSet?.name || row.set_code || '—'}</td><td>{row.rarity || '—'}</td><td>{row.stock_quantity === '' ? '—' : row.stock_quantity}</td><td>{row.price_gbp === '' ? 'Missing' : '£' + row.price_gbp}</td><td>{row.issues.length ? row.issues.join('; ') : 'Ready'}{row.card_number && <div className="bulk-catalogue-tools"><button className="text-button" type="button" disabled={catalogueLoadingRow === row._row} onClick={() => lookupRow(row)}>{catalogueLoadingRow === row._row ? 'Looking up…' : 'Find card details'}</button>{catalogueMatches[row._row]?.length > 0 && <div className="bulk-catalogue-match-list">{catalogueMatches[row._row].map((match) => <CatalogueMatchCard key={match.id} match={match} onUseDetails={() => applyRowMatch(row, match)} useLabel="Use details" compact />)}</div>}</div>}</td></tr>)}</tbody></table></div>
         <button className="button button--gold" type="button" disabled={busy || !readyRows.length} onClick={importRows}>{busy ? 'Importing…' : 'Import ' + readyRows.length + ' reviewed card(s)'}</button>
       </>}
       {report && <div className="success-notice"><Check size={15}/><span>Import complete: {report.imported} imported, {report.skipped} skipped.{report.freshDuplicateRows?.length ? ' Newly detected duplicates skipped on rows ' + report.freshDuplicateRows.join(', ') + '.' : ''}{report.failures.length ? ' ' + report.failures.length + ' failed.' : ''}</span></div>}

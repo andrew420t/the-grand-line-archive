@@ -23,28 +23,75 @@ const normalizeImportLanguage = (value) => {
   return language
 }
 
+const getDonIndex = (row) => (String(row?.name || '') + ' ' + String(row?.variant_label || '')).match(/don\s*!!?\s*index\s*#?\s*(\d+)/i)?.[1] || ''
+const isDonRow = (row) => /don\s*!!/i.test(String(row?.name || '') + ' ' + String(row?.variant_label || ''))
+const normalizeDonName = (value) => normalizeImportIdentity(String(value || '')
+  .replace(/don\s*!!/gi, '')
+  .replace(/\bcard\b/gi, '')
+  .replace(/\b(gold|foil|parallel|normal|base)\b/gi, ''))
+const getDonFinishes = (row) => {
+  const values = (String(row?.name || '') + ' ' + String(row?.variant_label || '')).match(/\\b(gold|foil|parallel|normal|base)\\b/gi) || []
+  const finishes = new Set(values.map((value) => ['normal', 'base'].includes(value.toLowerCase()) ? 'normal' : normalizeImportIdentity(value)))
+  // "Parallel Foil" is one compound printing label, not two conflicting finishes.
+  if (finishes.has('parallel') && finishes.has('foil')) {
+    finishes.delete('parallel')
+    finishes.delete('foil')
+    finishes.add('parallelfoil')
+  }
+  return [...finishes]
+}
+
 export function isBulkImportDuplicate(existing, candidate) {
   const cardNumber = normalizeImportIdentity(existing?.card_number)
   const candidateNumber = normalizeImportIdentity(candidate?.card_number)
+  const existingLanguage = normalizeImportLanguage(existing?.language)
+  const candidateLanguage = normalizeImportLanguage(candidate?.language)
+  const sameLanguage = !existingLanguage || !candidateLanguage || existingLanguage === candidateLanguage
+
+  // DON!! entries may have no conventional collector number. Match only when
+  // their set and named artwork/finish are corroborated; never invent a card number.
+  if (!cardNumber && !candidateNumber) {
+    if (!isDonRow(existing) || !isDonRow(candidate)) return false
+    if (normalizeImportIdentity(existing?.set_code) !== normalizeImportIdentity(candidate?.set_code)) return false
+    const existingIndex = getDonIndex(existing)
+    const candidateIndex = getDonIndex(candidate)
+    if (existingIndex || candidateIndex) {
+      if (!existingIndex || !candidateIndex || existingIndex !== candidateIndex || !sameLanguage) return false
+      const existingName = normalizeDonName(existing?.name)
+      const candidateName = normalizeDonName(candidate?.name)
+      const existingFinishes = getDonFinishes(existing)
+      const candidateFinishes = getDonFinishes(candidate)
+      const existingFinishConflict = existingFinishes.length > 1
+      const candidateFinishConflict = candidateFinishes.length > 1
+      const namesAgree = (!existingName && !candidateName) || (Boolean(existingName) && existingName === candidateName)
+      const finishesAgree = !existingFinishConflict && !candidateFinishConflict && (!existingFinishes.length || !candidateFinishes.length || existingFinishes[0] === candidateFinishes[0])
+      return namesAgree && finishesAgree
+    }
+    const existingName = normalizeDonName(existing?.name)
+    const candidateName = normalizeDonName(candidate?.name)
+    const existingFinishes = getDonFinishes(existing)
+    const candidateFinishes = getDonFinishes(candidate)
+    // Generic unnumbered DON!! placeholders remain manual-review items.
+    if (!existingName || !candidateName || existingName === 'don' || candidateName === 'don') return false
+    return existingName === candidateName && existingFinishes.length <= 1 && candidateFinishes.length <= 1 && (!existingFinishes.length || !candidateFinishes.length || existingFinishes[0] === candidateFinishes[0]) && sameLanguage
+  }
   if (!cardNumber || cardNumber !== candidateNumber) return false
 
   const existingPrintingKey = normalizeImportIdentity(existing?.catalogue_printing_key)
   const candidatePrintingKey = normalizeImportIdentity(candidate?.catalogue_printing_key)
-  const existingLanguage = normalizeImportLanguage(existing?.language)
-  const candidateLanguage = normalizeImportLanguage(candidate?.language)
 
   // Stable catalogue printing identity takes precedence over broad card/set
   // matching, so two distinct printings with the same display variant remain importable.
   if (existingPrintingKey && candidatePrintingKey) {
     if (existingPrintingKey !== candidatePrintingKey) return false
-    return !existingLanguage || !candidateLanguage || existingLanguage === candidateLanguage
+    return sameLanguage
   }
 
   const setCode = normalizeImportIdentity(existing?.set_code)
   const variant = normalizeImportVariant(existing?.variant_label)
   if (setCode !== normalizeImportIdentity(candidate?.set_code)) return false
   if (variant !== normalizeImportVariant(candidate?.variant_label)) return false
-  return !existingLanguage || !candidateLanguage || existingLanguage === candidateLanguage
+  return sameLanguage
 }
 
 
@@ -56,6 +103,16 @@ export function validateBulkImportNumericFields(row = {}) {
     const value = String(row[field] ?? '').trim()
     if (value && value !== '-' && (!Number.isFinite(Number(value)) || Number(value) < 0 || !Number.isInteger(Number(value)))) issues.push('Invalid ' + label)
   }
+  return issues
+}
+
+
+export function validateBulkImportRequiredFields(row = {}) {
+  const issues = []
+  if (!String(row.price_gbp ?? '').trim()) issues.push('Selling price missing')
+  if (!String(row.stock_quantity ?? '').trim()) issues.push('Quantity missing')
+  if (!String(row.condition ?? '').trim()) issues.push('Condition missing')
+  if (!String(row.language ?? '').trim()) issues.push('Language missing')
   return issues
 }
 
@@ -88,6 +145,9 @@ export function parseCsv(text) {
   const duplicateHeaders = headers.filter((header, index) => header && headers.indexOf(header) !== index)
   if (duplicateHeaders.length) throw new Error('CSV contains duplicate column headers: ' + [...new Set(duplicateHeaders)].join(', '))
   return rows.slice(1).map((cells, index) => {
+    if (cells.length > headers.length && cells.slice(headers.length).some((value) => String(value || '').trim())) {
+      throw new Error('CSV row ' + (index + 2) + ' has more values than the header row. Check for an unquoted comma or an extra column.')
+    }
     const source = Object.fromEntries(headers.map((header, column) => [header, (cells[column] || '').trim()]))
     const record = {}
     for (const [field, candidates] of Object.entries(aliases)) {
