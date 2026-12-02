@@ -49,7 +49,14 @@ export function isBulkImportDuplicate(existing, candidate) {
     const existingIndex = getDonIndex(existing?.variant_label)
     const candidateIndex = getDonIndex(candidate?.variant_label)
     if (existingIndex || candidateIndex) {
-      return Boolean(existingIndex && candidateIndex && existingIndex === candidateIndex && sameLanguage)
+      if (!existingIndex || !candidateIndex || existingIndex !== candidateIndex || !sameLanguage) return false
+      const existingName = normalizeDonName(existing?.name)
+      const candidateName = normalizeDonName(candidate?.name)
+      const existingFinish = getDonFinish(existing)
+      const candidateFinish = getDonFinish(candidate)
+      const namesAgree = (!existingName && !candidateName) || (Boolean(existingName) && existingName === candidateName)
+      const finishesAgree = (!existingFinish && !candidateFinish) || (Boolean(existingFinish) && existingFinish === candidateFinish)
+      return namesAgree && finishesAgree
     }
     const existingName = normalizeDonName(existing?.name)
     const candidateName = normalizeDonName(candidate?.name)
