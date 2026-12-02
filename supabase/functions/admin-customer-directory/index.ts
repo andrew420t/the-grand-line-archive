@@ -44,16 +44,8 @@ Deno.serve(async (request: Request) => {
       return json({ error: 'You are not permitted to view customer accounts.' }, 403)
     }
 
-    const [profiles, orderRows] = await Promise.all([
-      rest('profiles?select=id,role,display_name') as Promise<Array<{ id: string; role?: string; display_name?: string | null }>>,
-      rest('orders?select=user_id,customer_id,profile_id&limit=10000') as Promise<Array<{ user_id?: string | null; customer_id?: string | null; profile_id?: string | null }>>,
-    ])
+    const profiles = await rest('profiles?select=id,role,display_name') as Array<{ id: string; role?: string; display_name?: string | null }>
     const profileById = new Map((profiles || []).map((profile) => [String(profile.id), profile]))
-    const orderCounts = new Map<string, number>()
-    for (const order of orderRows || []) {
-      const id = String(order.user_id || order.customer_id || order.profile_id || '')
-      if (id) orderCounts.set(id, (orderCounts.get(id) || 0) + 1)
-    }
 
     const users: Array<Record<string, any>> = []
     for (let page = 1; page <= 10; page += 1) {
@@ -77,7 +69,6 @@ Deno.serve(async (request: Request) => {
           email: account.email || null,
           created_at: account.created_at || null,
           last_sign_in_at: account.last_sign_in_at || null,
-          order_count: orderCounts.get(String(account.id)) || 0,
         }
       })
       .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
