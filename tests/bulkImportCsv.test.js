@@ -185,6 +185,18 @@ test('does not auto-match generic unnumbered DON!! placeholders', () => {
 })
 
 
+test('recognizes Parallel Foil as one compound DON!! finish', () => {
+  const existing = {
+    name: 'DON!! Card (Luffy)', card_number: '', set_code: 'PRB-02',
+    variant_label: 'DON!! index #01 Parallel Foil', language: 'Japanese',
+  }
+  const candidate = {
+    name: 'DON!! Card (Luffy)', card_number: '', set_code: 'PRB-02',
+    variant_label: 'DON!! index #01 Parallel Foil', language: 'JP',
+  }
+  assert.equal(isBulkImportDuplicate(existing, candidate), true)
+})
+
 test('rejects DON!! records when name and variant metadata conflict on finish', () => {
   const existing = {
     name: 'DON!! Card (Jinbe) (Gold)', card_number: '', set_code: 'PRB-02',
