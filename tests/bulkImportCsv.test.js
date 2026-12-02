@@ -127,7 +127,7 @@ test('requires explicit price, quantity, condition and language before bulk impo
 })
 
 
-test('matches named DON!! stock without inventing a conventional card number', () => {
+test('keeps named DON!! stock without a corroborated index in manual review', () => {
   const existing = {
     name: 'DON!! Card (Jinbe)', card_number: '', set_code: 'PRB-02',
     variant_label: 'Gold', language: 'Japanese',
@@ -136,7 +136,8 @@ test('matches named DON!! stock without inventing a conventional card number', (
     name: 'DON!! Card (Jinbe) (Gold)', card_number: '', set_code: 'PRB-02',
     variant_label: 'DON!! index #13', language: 'JP',
   }
-  assert.equal(isBulkImportDuplicate(existing, candidate), true)
+  // The existing row has no DON index, so it cannot safely distinguish #13 from another index.
+  assert.equal(isBulkImportDuplicate(existing, candidate), false)
 })
 
 test('keeps different DON!! indexes, finishes, sets and languages distinct', () => {
