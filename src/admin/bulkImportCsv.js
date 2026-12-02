@@ -23,7 +23,7 @@ const normalizeImportLanguage = (value) => {
   return language
 }
 
-const getDonIndex = (value) => String(value || '').match(/don\s*!!?\s*index\s*#?\s*(\d+)/i)?.[1] || ''
+const getDonIndex = (row) => (String(row?.name || '') + ' ' + String(row?.variant_label || '')).match(/don\s*!!?\s*index\s*#?\s*(\d+)/i)?.[1] || ''
 const isDonRow = (row) => /don\s*!!/i.test(String(row?.name || '') + ' ' + String(row?.variant_label || ''))
 const normalizeDonName = (value) => normalizeImportIdentity(String(value || '')
   .replace(/don\s*!!/gi, '')
@@ -46,8 +46,8 @@ export function isBulkImportDuplicate(existing, candidate) {
   if (!cardNumber && !candidateNumber) {
     if (!isDonRow(existing) || !isDonRow(candidate)) return false
     if (normalizeImportIdentity(existing?.set_code) !== normalizeImportIdentity(candidate?.set_code)) return false
-    const existingIndex = getDonIndex(existing?.variant_label)
-    const candidateIndex = getDonIndex(candidate?.variant_label)
+    const existingIndex = getDonIndex(existing)
+    const candidateIndex = getDonIndex(candidate)
     if (existingIndex || candidateIndex) {
       if (!existingIndex || !candidateIndex || existingIndex !== candidateIndex || !sameLanguage) return false
       const existingName = normalizeDonName(existing?.name)
