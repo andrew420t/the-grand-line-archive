@@ -124,6 +124,7 @@ export default function QuickAddPanel({
   }, [])
 
   const [postToArchive, setPostToArchive] = useState(false)
+  const [postToBulkArchive, setPostToBulkArchive] = useState(false)
   const [busy, setBusy] = useState(false)
   const submitLock = useRef(false)
   const [error, setError] = useState('')
@@ -458,7 +459,12 @@ export default function QuickAddPanel({
       }
 
       if (photosForThisProduct.length) await ensurePhotoStorageReady()
-      const payload = buildNewProductPayload(form, resolvedSetId, extendedColumnsReady, postToArchive)
+      const payload = buildNewProductPayload(
+        { ...form, is_bulk: postToBulkArchive || form.is_bulk },
+        resolvedSetId,
+        extendedColumnsReady,
+        postToArchive || postToBulkArchive,
+      )
       // The payload already contains its UUID. Do not request the inserted
       // row back: INSERT ... RETURNING unnecessarily requires the new row to
       // pass a SELECT policy as well as the INSERT policy.
@@ -491,11 +497,14 @@ export default function QuickAddPanel({
 
       setForm(initialProduct())
       setPostToArchive(false)
+      setPostToBulkArchive(false)
       setDuplicateMatches([])
       setAllowVariant(false)
-      setSuccess(form.is_bulk
-        ? '✓ Product and stock saved in Bulk inventory. Select “Bulk only” to find it.'
-        : '✓ Product and stock saved in Regular inventory.')
+      setSuccess(postToBulkArchive
+        ? '✓ Card published to the public Archive and saved in Bulk inventory. Select “Bulk only” to find it.'
+        : form.is_bulk
+          ? '✓ Product and stock saved in Bulk inventory. Select “Bulk only” to find it.'
+          : '✓ Product and stock saved in Regular inventory.')
       onSaved({ uploadedPhotoIds: photosForThisProduct.map((photo) => photo.id) })
     } catch (saveError) {
       setError(saveError.message)
@@ -508,6 +517,7 @@ export default function QuickAddPanel({
   const resetManual = () => {
     setForm(initialProduct())
     setPostToArchive(false)
+    setPostToBulkArchive(false)
     setError('')
     setSuccess('')
     setDuplicateMatches([])
@@ -535,7 +545,11 @@ export default function QuickAddPanel({
             aria-pressed={Boolean(form.is_bulk)}
             disabled={busy || !bulkCategoryReady}
             title={bulkCategoryReady ? '' : 'Apply the Bulk category database migration to enable this action.'}
-            onClick={() => setForm((current) => ({ ...current, is_bulk: !current.is_bulk }))}
+            onClick={() => {
+              setForm((current) => ({ ...current, is_bulk: !current.is_bulk }))
+              setPostToArchive(false)
+              setPostToBulkArchive(false)
+            }}
           >
             <span className={form.is_bulk ? 'bulk-check-block is-checked' : 'bulk-check-block'} aria-hidden="true">
               {form.is_bulk ? <Check size={12} /> : <PackagePlus size={12} />}
@@ -680,13 +694,37 @@ export default function QuickAddPanel({
         <div className="quick-add-form__footer">
           <ArchivePublicationControl
             checked={postToArchive}
-            onChange={setPostToArchive}
+            onChange={(checked) => {
+              setPostToArchive(checked)
+              if (checked) {
+                setPostToBulkArchive(false)
+                setForm((current) => ({ ...current, is_bulk: false }))
+              }
+            }}
             disabled={busy || Boolean(partialProductId)}
             label="Post this card straight to the public Archive"
-            description="When confirmed and saved, customers will see this card and can buy it while stock is available."
+            description="When confirmed and saved, customers will see this card in the regular Archive and can buy it while stock is available."
             confirmTitle="Post this new card to the public Archive?"
-            confirmDescription="This new product will be created as active and will appear in the customer-facing Archive after it saves successfully. You can make it private again later."
+            confirmDescription="This new product will be created as active regular inventory and will appear in the customer-facing Archive after it saves successfully."
             confirmLabel="Yes, post this card"
+          />
+          <ArchivePublicationControl
+            checked={postToBulkArchive}
+            onChange={(checked) => {
+              setPostToBulkArchive(checked)
+              if (checked) {
+                setPostToArchive(false)
+                setForm((current) => ({ ...current, is_bulk: true }))
+              } else {
+                setForm((current) => ({ ...current, is_bulk: false }))
+              }
+            }}
+            disabled={busy || !bulkCategoryReady || Boolean(partialProductId)}
+            label="Post this card straight to the public Bulk Archive"
+            description="When confirmed and saved, customers will see this card in the public Archive, and it will be stored under Bulk only in your Inventory Book."
+            confirmTitle="Post this new card to the public Bulk Archive?"
+            confirmDescription="This product will be created as active and marked as Bulk inventory, so it appears in the public Archive and under Bulk only in your Inventory Book."
+            confirmLabel="Yes, post to Bulk Archive"
           />
           <p>{imageChoice === 'sample' && hasCatalogueReferenceImage
             ? 'The catalogue SAMPLE image will be used as the reference image. No stock photograph will be uploaded.'

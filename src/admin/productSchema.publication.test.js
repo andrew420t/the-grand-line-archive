@@ -24,3 +24,21 @@ test('confirmed publication creates an active public Archive product', () => {
   const payload = buildNewProductPayload(form, '', false, true)
   assert.equal(payload.status, PRODUCT_STATUS.PUBLIC)
 })
+
+test('bulk inventory can stay private when publication is not confirmed', () => {
+  const payload = buildNewProductPayload({ ...form, is_bulk: true }, '', false)
+  assert.equal(payload.status, PRODUCT_STATUS.PRIVATE)
+  assert.equal(payload.is_bulk, true)
+})
+
+test('confirmed public Bulk Archive publication is active and classified as bulk', () => {
+  const payload = buildNewProductPayload({ ...form, is_bulk: true }, '', false, true)
+  assert.equal(payload.status, PRODUCT_STATUS.PUBLIC)
+  assert.equal(payload.is_bulk, true)
+})
+
+test('regular public Archive publication does not classify the product as bulk', () => {
+  const payload = buildNewProductPayload({ ...form, is_bulk: false }, '', false, true)
+  assert.equal(payload.status, PRODUCT_STATUS.PUBLIC)
+  assert.equal(Object.hasOwn(payload, 'is_bulk'), false)
+})
