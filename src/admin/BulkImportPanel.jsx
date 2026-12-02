@@ -51,7 +51,7 @@ export default function BulkImportPanel({ products, categories, sets, user, onSa
 
   // Unknown set codes are warnings, not blockers: cards can still be imported
   // without a linked set, and their card_number is retained.
-  const readyRows = prepared.filter((row) => !row.issues.some((issue) => ['Card name missing', 'Price required', 'Invalid price', 'Quantity required', 'Invalid quantity', 'Condition required'].includes(issue)) && (includeDuplicates || (!row.duplicate && !row.duplicateInFile)))
+  const readyRows = prepared.filter((row) => !row.issues.some((issue) => ['Card name missing', 'Price required', 'Invalid price', 'Quantity required', 'Invalid quantity', 'Condition required', 'Invalid power', 'Invalid cost', 'Invalid counter'].includes(issue)) && (includeDuplicates || (!row.duplicate && !row.duplicateInFile)))
 
 
   const lookupRow = async (row) => {
