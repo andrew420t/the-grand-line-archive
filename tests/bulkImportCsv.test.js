@@ -155,6 +155,19 @@ test('keeps different DON!! indexes, finishes, sets and languages distinct', () 
   assert.equal(isBulkImportDuplicate(existing, { ...existing, language: 'English' }), false)
 })
 
+test('matches a named legacy DON!! product only when its name, finish, set and language agree', () => {
+  const existing = {
+    name: 'DON!! Card (Jinbe)', card_number: '', set_code: 'PRB-02',
+    variant_label: 'Gold', language: 'Japanese',
+  }
+  const candidate = {
+    name: 'DON!! Card (Jinbe) (Gold)', card_number: '', set_code: 'PRB-02',
+    variant_label: 'Gold', language: 'JP',
+  }
+  assert.equal(isBulkImportDuplicate(existing, candidate), true)
+  assert.equal(isBulkImportDuplicate(existing, { ...candidate, name: 'DON!! Card (Luffy)' }), false)
+})
+
 test('does not auto-match generic unnumbered DON!! placeholders', () => {
   const existing = {
     name: 'DON!! Card', card_number: '', set_code: 'EB-04',
