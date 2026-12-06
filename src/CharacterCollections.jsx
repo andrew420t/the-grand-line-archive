@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, Archive, Search } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { WANTED_POSTER_AVATARS } from './account/wantedPosterAvatars'
-
-export { CHARACTER_COLLECTIONS, matchesCharacter } from './characterCollectionData'
 import { CHARACTER_COLLECTIONS, matchesCharacter } from './characterCollectionData'
+export { CHARACTER_COLLECTIONS, matchesCharacter }
 
+const posterByKey = new Map(WANTED_POSTER_AVATARS.map((poster) => [poster.key, poster]))
+const formatPrice = (value) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(Number(value) || 0)
 
 function CharacterPoster({ character }) {
   const poster = posterByKey.get(character.key)
