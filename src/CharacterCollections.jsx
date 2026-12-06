@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Archive, Search } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { WANTED_POSTER_AVATARS } from './account/wantedPosterAvatars'
 
-const CHARACTER_COLLECTIONS = [
+export const CHARACTER_COLLECTIONS = [
   { key: 'luffy', label: 'Monkey D. Luffy', terms: ['monkey d. luffy', 'luffy', 'モンキー・d・ルフィ', 'モンキーdルフィ'] },
   { key: 'zoro', label: 'Roronoa Zoro', terms: ['roronoa zoro', 'zoro', 'ロロノア・ゾロ', 'ロロノアゾロ'] },
   { key: 'nami', label: 'Nami', terms: ['nami', 'ナミ'] },
@@ -30,11 +30,17 @@ const CHARACTER_COLLECTIONS = [
 const posterByKey = new Map(WANTED_POSTER_AVATARS.map((poster) => [poster.key, poster]))
 const formatPrice = (value) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(Number(value) || 0)
 
-function matchesCharacter(product, terms) {
+function matchesCharacterName(product, terms) {
   const searchable = [product.name, product.raw?.name, product.raw?.card_name, product.raw?.character, product.raw?.character_name]
     .filter(Boolean)
     .join(' ').toLocaleLowerCase()
   return terms.some((term) => searchable.includes(term.toLocaleLowerCase()))
+}
+
+export function matchesCharacter(product, character) {
+  const assignedKey = String(product?.raw?.character_collection_key || product?.character_collection_key || '').trim()
+  if (assignedKey) return assignedKey === character.key
+  return matchesCharacterName(product, character.terms)
 }
 
 function CharacterPoster({ character }) {
@@ -63,7 +69,7 @@ export function CharacterCollections({ products }) {
       </div>
       <div className="character-collections__grid">
         {CHARACTER_COLLECTIONS.map((character) => {
-          const count = products.filter((product) => matchesCharacter(product, character.terms)).length
+          const count = products.filter((product) => matchesCharacter(product, character)).length
           return (
             <Link className="character-collections__item" key={character.key} to={`/character/${character.key}`}>
               <CharacterPoster character={character} />
