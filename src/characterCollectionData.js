@@ -19,7 +19,7 @@ export const CHARACTER_COLLECTIONS = [
   { key: 'franky', label: 'Franky', terms: ['franky', 'フランキー'] },
   { key: 'brook', label: 'Brook', terms: ['soul king brook', 'brook', 'ブルック'] },
   { key: 'jinbe', label: 'Jinbe', terms: ['jinbe', 'jimbei', 'jinbei', 'ジンベエ'] },
-  { key: 'kaido', label: 'Kaido', terms: ['kaido', 'kaidou', 'カイドウ'] },,
+  { key: 'kaido', label: 'Kaido', terms: ['kaido', 'kaidou', 'カイドウ'] },
 
   { key: 'mihawk', label: 'Dracule Mihawk', terms: ['dracule mihawk', 'mihawk', 'ジュラキュール・ミホーク'] },
   { key: 'crocodile', label: 'Sir Crocodile', terms: ['sir crocodile', 'crocodile', 'クロコダイル'] },
