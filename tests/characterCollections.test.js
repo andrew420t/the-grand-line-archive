@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CHARACTER_COLLECTIONS, matchesCharacter } from '../src/CharacterCollections.jsx'
+import { CHARACTER_COLLECTIONS, matchesCharacter } from '../src/characterCollectionData.js'
 
 test('character collection options are backed by the homepage wanted-poster list', () => {
   assert.ok(CHARACTER_COLLECTIONS.some((character) => character.key === 'ace' && character.label === 'Portgas D. Ace'))
