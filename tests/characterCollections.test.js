@@ -1,12 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CHARACTER_COLLECTIONS, matchesCharacter } from '../src/characterCollectionData.js'
+import { WANTED_POSTER_AVATARS } from '../src/account/wantedPosterAvatars.js'
 
 test('character collection options are backed by the homepage wanted-poster list', () => {
   assert.ok(CHARACTER_COLLECTIONS.some((character) => character.key === 'ace' && character.label === 'Portgas D. Ace'))
   assert.ok(CHARACTER_COLLECTIONS.some((character) => character.key === 'brook'))
   assert.ok(CHARACTER_COLLECTIONS.some((character) => character.key === 'jinbe'))
   assert.ok(CHARACTER_COLLECTIONS.some((character) => character.key === 'buggy'))
+})
+
+test('every homepage wanted poster has a matching character collection option', () => {
+  const collectionKeys = new Set(CHARACTER_COLLECTIONS.map((character) => character.key))
+  const missing = WANTED_POSTER_AVATARS.filter((poster) => !collectionKeys.has(poster.key)).map((poster) => poster.key)
+  assert.deepEqual(missing, [])
 })
 
 test('an explicit character assignment controls collection membership', () => {
