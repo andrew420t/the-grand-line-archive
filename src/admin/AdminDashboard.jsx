@@ -31,7 +31,7 @@ import {
   X,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { CHARACTER_COLLECTIONS } from '../CharacterCollections'
+import { CHARACTER_COLLECTIONS } from '../characterCollectionData'
 import { supabase } from '../lib/supabase'
 import { findPrimaryCatalogueMatch } from './cardCatalogue'
 import { getCatalogueImageCandidates } from './catalogueImageCandidates.js'
