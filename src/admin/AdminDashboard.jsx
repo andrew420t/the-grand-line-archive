@@ -907,6 +907,14 @@ function ProductEditModal({
       ...buildProductEditPayload(fields, values, raw),
       ...initialPayload,
     }
+    // Keep the legacy single-language field aligned with the selected card
+    // language for older catalogue consumers while retaining both translations.
+    const selectedLanguage = String(values.language || raw.language || '').trim().toLowerCase()
+    if (selectedLanguage === 'japanese' || selectedLanguage === 'ja' || selectedLanguage === 'jp' || selectedLanguage === 'jpn') {
+      payload.trigger_text = String(values.trigger_text_ja || '').trim() || null
+    } else if (selectedLanguage === 'english' || selectedLanguage === 'en' || selectedLanguage === 'eng') {
+      payload.trigger_text = String(values.trigger_text_en || '').trim() || null
+    }
     if (imageChoice === 'sample' && 'image_url' in raw) payload.image_url = null
     if (fields.some((field) => field.key === 'name') && !String(values.name || '').trim()) {
       setError('Card name is required.')
