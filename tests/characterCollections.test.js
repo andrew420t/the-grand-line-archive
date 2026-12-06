@@ -10,6 +10,12 @@ test('character collection options are backed by the homepage wanted-poster list
   assert.ok(CHARACTER_COLLECTIONS.some((character) => character.key === 'buggy'))
 })
 
+test('character collection catalogue contains no sparse entries or duplicate keys', () => {
+  assert.ok(CHARACTER_COLLECTIONS.every((character) => character && character.key && character.label))
+  const keys = CHARACTER_COLLECTIONS.map((character) => character.key)
+  assert.equal(new Set(keys).size, keys.length)
+})
+
 test('every homepage wanted poster has a matching character collection option', () => {
   const collectionKeys = new Set(CHARACTER_COLLECTIONS.map((character) => character.key))
   const missing = WANTED_POSTER_AVATARS.filter((poster) => !collectionKeys.has(poster.key)).map((poster) => poster.key)
