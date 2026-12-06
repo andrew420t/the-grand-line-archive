@@ -31,6 +31,7 @@ import {
   X,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { CHARACTER_COLLECTIONS } from '../CharacterCollections'
 import { supabase } from '../lib/supabase'
 import { findPrimaryCatalogueMatch } from './cardCatalogue'
 import { getCatalogueImageCandidates } from './catalogueImageCandidates.js'
@@ -776,7 +777,8 @@ const productEditFields = [
   { key: 'card_type', label: 'Card type', columns: ['card_type'] },
   { key: 'effect_text', label: 'Card effect', columns: ['effect_text'], multiline: true },
   { key: 'counter', label: 'Counter', columns: ['counter'], numeric: true },
-  { key: 'trigger_text', label: 'Trigger', columns: ['trigger_text'], multiline: true },
+  { key: 'trigger_text_en', label: 'Trigger · English', columns: ['trigger_text_en'], multiline: true },
+  { key: 'trigger_text_ja', label: 'Trigger · Japanese', columns: ['trigger_text_ja'], multiline: true },
   { key: 'attributes', label: 'Attributes', columns: ['attributes'] },
   { key: 'language', label: 'Language', columns: ['language'], options: ['English', 'Japanese', 'Chinese', 'Korean'] },
   { key: 'classification', label: 'Classification', columns: ['classification'] },
@@ -790,6 +792,7 @@ const productEditFields = [
   { key: 'status', label: 'Status', columns: ['status'], options: PRODUCT_STATUS_OPTIONS },
   { key: 'slug', label: 'Slug', columns: ['slug'] },
   { key: 'variant_label', label: 'Variant label', columns: ['variant_label'] },
+  { key: 'character_collection_key', label: 'Character collection', columns: ['character_collection_key'], select: 'characters' },
 ]
 
 function ProductEditModal({
@@ -988,13 +991,13 @@ function ProductEditModal({
       )
     }
     if (field.select) {
-      const options = field.select === 'sets' ? sets : categories
+      const options = field.select === 'sets' ? sets : field.select === 'characters' ? CHARACTER_COLLECTIONS : categories
       return (
         <label className="form-field" key={field.key}>
           <span>{field.label}</span>
           <select value={value ?? ''} onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))}>
-            <option value="">No {field.label.toLowerCase()}</option>
-            {options.map((option) => <option value={option.id} key={option.id}>{field.select === 'sets' && option.code ? `${option.name} · ${option.code}` : option.name || option.title || option.id}</option>)}
+            <option value="">{field.select === 'characters' ? 'Not assigned to a character' : `No ${field.label.toLowerCase()}`}</option>
+            {options.map((option) => <option value={field.select === 'characters' ? option.key : option.id} key={field.select === 'characters' ? option.key : option.id}>{field.select === 'sets' && option.code ? `${option.name} · ${option.code}` : option.label || option.name || option.title || option.id}</option>)}
           </select>
         </label>
       )
