@@ -248,3 +248,44 @@ test('catalogue match prepares an editable draft and only fills blank fields', (
   assert.equal('power' in draft.values, false)
   assert.equal('category_id' in draft.values, false)
 })
+
+
+test('card editor saves explicit character assignment and both trigger translations independently', () => {
+  const bilingualFields = [
+    { key: 'character_collection_key', column: 'character_collection_key', select: 'characters' },
+    { key: 'trigger_text_en', column: 'trigger_text_en' },
+    { key: 'trigger_text_ja', column: 'trigger_text_ja' },
+  ]
+  const payload = buildProductEditPayload(bilingualFields, {
+    character_collection_key: 'ace',
+    trigger_text_en: '[Trigger] Draw one card.',
+    trigger_text_ja: '【トリガー】カードを1枚引く。',
+  }, {
+    character_collection_key: null,
+    trigger_text_en: null,
+    trigger_text_ja: null,
+  })
+  assert.deepEqual(payload, {
+    character_collection_key: 'ace',
+    trigger_text_en: '[Trigger] Draw one card.',
+    trigger_text_ja: '【トリガー】カードを1枚引く。',
+  })
+})
+
+test('clearing character assignment and trigger translations stores nulls', () => {
+  const bilingualFields = [
+    { key: 'character_collection_key', column: 'character_collection_key', select: 'characters' },
+    { key: 'trigger_text_en', column: 'trigger_text_en' },
+    { key: 'trigger_text_ja', column: 'trigger_text_ja' },
+  ]
+  const payload = buildProductEditPayload(bilingualFields, {
+    character_collection_key: '',
+    trigger_text_en: '',
+    trigger_text_ja: '',
+  }, {})
+  assert.deepEqual(payload, {
+    character_collection_key: null,
+    trigger_text_en: null,
+    trigger_text_ja: null,
+  })
+})
