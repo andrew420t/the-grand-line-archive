@@ -1,4 +1,3 @@
-
 export const CHARACTER_COLLECTIONS = [
   { key: 'luffy', label: 'Monkey D. Luffy', terms: ['monkey d. luffy', 'luffy', 'モンキー・d・ルフィ', 'モンキーdルフィ'] },
   { key: 'zoro', label: 'Roronoa Zoro', terms: ['roronoa zoro', 'zoro', 'ロロノア・ゾロ', 'ロロノアゾロ'] },
@@ -22,22 +21,6 @@ export const CHARACTER_COLLECTIONS = [
   { key: 'jinbe', label: 'Jinbe', terms: ['jinbe', 'jimbei', 'jinbei', 'ジンベエ'] },
   { key: 'kaido', label: 'Kaido', terms: ['kaido', 'kaidou', 'カイドウ'] },
 ]
-
-const posterByKey = new Map(WANTED_POSTER_AVATARS.map((poster) => [poster.key, poster]))
-const formatPrice = (value) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(Number(value) || 0)
-
-function matchesCharacterName(product, terms) {
-  const searchable = [product.name, product.raw?.name, product.raw?.card_name, product.raw?.character, product.raw?.character_name]
-    .filter(Boolean)
-    .join(' ').toLocaleLowerCase()
-  return terms.some((term) => searchable.includes(term.toLocaleLowerCase()))
-}
-
-export function matchesCharacter(product, character) {
-  const assignedKey = String(product?.raw?.character_collection_key || product?.character_collection_key || '').trim()
-  if (assignedKey) return assignedKey === character.key
-  return matchesCharacterName(product, character.terms)
-}
 
 function matchesCharacterName(product, terms) {
   const searchable = [product.name, product.raw?.name, product.raw?.card_name, product.raw?.character, product.raw?.character_name]
