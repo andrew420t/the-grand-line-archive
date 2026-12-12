@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Archive, Search } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { WANTED_POSTER_AVATARS } from './account/wantedPosterAvatars'
 import { CHARACTER_COLLECTIONS, matchesCharacter } from './characterCollectionData'
+import ArchiveCardImage from './ArchiveCardImage'
 export { CHARACTER_COLLECTIONS, matchesCharacter }
 
 const posterByKey = new Map(WANTED_POSTER_AVATARS.map((poster) => [poster.key, poster]))
@@ -72,7 +73,7 @@ export function CharacterArchivePage({ products }) {
         <div className="character-archive__grid">
           {matchingProducts.map((product) => (
             <Link className="character-archive-card" key={product.id} to={`/product/${encodeURIComponent(product.id)}`} state={{ from: location.pathname }}>
-              <span className="character-archive-card__image">{product.image ? <img src={product.image} alt={product.name} loading="lazy" /> : <Archive size={28} />}</span>
+              <span className="character-archive-card__image"><ArchiveCardImage product={product} /></span>
               <span className="character-archive-card__body"><small>{product.setCode || product.setName || product.category}</small><strong>{product.name}</strong>{product.raw?.card_number && <small>{product.raw.card_number}</small>}<span className="character-archive-card__price">{formatPrice(product.price)}</span><b>View card <ArrowRight size={12} /></b></span>
             </Link>
           ))}
