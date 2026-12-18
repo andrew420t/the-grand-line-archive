@@ -210,6 +210,6 @@ test('quick card-number suffix narrows within the selected set and intersects wi
   assert.deepEqual(filterCatalogueImageEntries(records, { set: 'EB-05', cardNumberSuffix: '001' }).map((x) => x.id), ['eb05-001'])
   assert.deepEqual(filterCatalogueImageEntries(records, { set: 'OP-15', cardNumberSuffix: '101', rarity: 'UC' }).map((x) => x.id), ['op15-101'])
   assert.deepEqual(filterCatalogueImageEntries(records, { set: 'OP-15', cardNumberSuffix: '001', language: 'jp' }), [])
-  assert.deepEqual(filterCatalogueImageEntries(records, { cardNumberSuffix: '001' }).map((x) => x.id), ['op15-001', 'op14-001', 'eb05-001', 'reprint-op15-001'])
+  assert.deepEqual(filterCatalogueImageEntries(records, { cardNumberSuffix: '001' }).map((x) => x.id), ['eb05-001', 'op14-001', 'op15-001', 'reprint-op15-001'])
   assert.deepEqual(filterCatalogueImageEntries(records, { set: 'OP-15', cardNumberSuffix: '01' }), [])
 })
