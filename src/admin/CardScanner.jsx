@@ -412,11 +412,13 @@ export default function CardScanner({
 
   const applyCatalogueMatch = (match) => {
     const values = catalogueMatchToForm(match)
-    setFields((current) => ({
-      ...current,
-      ...mergeCatalogueScannerFields(current, values),
-    }))
+    const nextFields = {
+      ...fields,
+      ...mergeCatalogueScannerFields(fields, values),
+    }
+    setFields(nextFields)
     setStatus('Catalogue details filled in. Check each value against the physical card before saving.')
+    return nextFields
   }
 
   const selectedAutoMatch = rankedAutoMatches.find((item) => item.match.id === selectedAutoMatchId)?.match
@@ -424,10 +426,10 @@ export default function CardScanner({
 
   const confirmAutoMatch = async () => {
     if (selectedAutoMatch) {
-      applyCatalogueMatch(selectedAutoMatch)
+      const confirmedFields = applyCatalogueMatch(selectedAutoMatch)
       setMatchConfirmationOpen(false)
       if (smartMode) {
-        onContinue?.()
+        onContinue?.(confirmedFields)
       }
       let memoryMessage = ''
       if (frontPhoto?.file && !disableRecognitionMemory && !smartMode) {
