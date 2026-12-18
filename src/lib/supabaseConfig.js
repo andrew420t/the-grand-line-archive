@@ -28,3 +28,12 @@ export function isDedicatedPreviewSupabaseProject(url = '') {
     return false
   }
 }
+
+
+/**
+ * Preview builds may connect only to the dedicated Testing Supabase project.
+ * Production builds retain their normal project configuration.
+ */
+export function isSupabaseConfigAllowed(url = '', previewBuild = false) {
+  return !previewBuild || isDedicatedPreviewSupabaseProject(url)
+}
