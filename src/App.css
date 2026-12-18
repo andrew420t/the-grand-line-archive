@@ -7648,7 +7648,7 @@ h2 em {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   background: #030404;
 }
 .live-card-camera__shade {
@@ -7661,7 +7661,7 @@ h2 em {
 .live-card-camera__guide {
   position: relative;
   z-index: 2;
-  width: 76%;
+  width: 83%;
   max-height: 83%;
   aspect-ratio: 2.5 / 3.5;
   border: 2px solid rgba(226, 192, 117, .96);
