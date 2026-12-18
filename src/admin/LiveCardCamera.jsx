@@ -122,7 +122,7 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
         setCameraLabel(settings.facingMode === 'user' ? 'Front camera' : 'Rear camera')
       } catch (error) {
         stream?.getTracks().forEach((track) => track.stop())
-        if (!active) return
+        if (!mounted) return
         const message = error?.name === 'NotAllowedError'
           ? 'Camera permission was denied. Allow camera access in your browser settings, or use Take photo below.'
           : error?.name === 'NotFoundError'
@@ -143,7 +143,7 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
   }, [cameraActive, facingMode, active])
 
   useEffect(() => {
-    if (!cameraActive) return undefined
+    if (!cameraActive || !active) return undefined
     const canvas = document.createElement('canvas')
     canvas.width = 48
     canvas.height = 66
@@ -186,7 +186,7 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
     }
     frameId = requestAnimationFrame(sample)
     return () => cancelAnimationFrame(frameId)
-  }, [cameraActive])
+  }, [cameraActive, active])
 
   const captureCard = async () => {
     const video = videoRef.current
