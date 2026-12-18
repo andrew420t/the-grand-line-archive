@@ -7858,3 +7858,68 @@ h2 em {
     height: 175px;
   }
 }
+
+
+/* Persistent Smart Scanner result: visible even when OCR finds no match. */
+.scanner-smart-result {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid rgba(201, 168, 102, .28);
+  border-radius: 10px;
+}
+.scanner-smart-result__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.scanner-smart-result__heading h3 {
+  margin: 0 0 6px;
+  color: var(--cream);
+  font-size: clamp(17px, 2vw, 22px);
+}
+.scanner-smart-result__heading p:not(.eyebrow) {
+  margin: 0;
+  max-width: 720px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.scanner-smart-result__heading img {
+  width: 76px;
+  height: 106px;
+  flex: 0 0 76px;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.scanner-smart-result__number {
+  display: grid;
+  gap: 3px;
+  padding: 11px 12px;
+  background: rgba(201, 168, 102, .07);
+  border-radius: 7px;
+}
+.scanner-smart-result__number span,
+.scanner-smart-result__number small,
+.scanner-smart-result__recovery {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.scanner-smart-result__number strong {
+  color: var(--gold);
+  font-size: 20px;
+  letter-spacing: .04em;
+}
+.scanner-smart-result__recovery {
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .scanner-smart-result { padding: 12px; }
+  .scanner-smart-result__heading { gap: 9px; }
+  .scanner-smart-result__heading img { width: 58px; height: 82px; flex-basis: 58px; }
+}
