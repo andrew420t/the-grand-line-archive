@@ -7923,3 +7923,121 @@ h2 em {
   .scanner-smart-result__heading { gap: 9px; }
   .scanner-smart-result__heading img { width: 58px; height: 82px; flex-basis: 58px; }
 }
+
+
+/* Smart Scanner camera is a dedicated full-viewport capture surface.
+   It leaves the existing Scan Card/photo workflow untouched. */
+.live-card-camera--fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 9999 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
+  overflow: hidden !important;
+  grid-template-rows: auto minmax(0, 1fr) !important;
+  gap: 10px !important;
+  background: #050606 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+.live-card-camera--fullscreen .live-card-camera__heading {
+  position: relative;
+  z-index: 5;
+  gap: 12px;
+  align-items: center;
+}
+.live-card-camera--fullscreen .live-card-camera__heading h3 {
+  margin: 2px 0;
+  font-size: clamp(18px, 3vw, 25px);
+}
+.live-card-camera--fullscreen .live-card-camera__heading p:not(.eyebrow) {
+  display: none;
+}
+.live-card-camera--fullscreen .live-card-camera__heading .eyebrow {
+  margin: 0 0 3px;
+}
+.live-card-camera--fullscreen .live-card-camera__workspace {
+  min-height: 0;
+  height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.live-card-camera--fullscreen .live-card-camera__preview {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+  border: 1px solid rgba(201, 168, 102, .42);
+  border-radius: 8px;
+}
+.live-card-camera--fullscreen .live-card-camera__preview video {
+  object-fit: contain;
+}
+.live-card-camera--fullscreen .live-card-camera__guide {
+  height: min(78%, 760px);
+  max-width: min(90%, 620px);
+}
+.live-card-camera--fullscreen .live-card-camera__controls {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.live-card-camera--fullscreen .live-card-camera__auto {
+  margin: 0;
+}
+.live-card-camera--fullscreen .live-card-camera__buttons {
+  flex-wrap: nowrap;
+}
+.live-card-camera--fullscreen .live-card-camera__buttons .button {
+  min-height: 50px;
+  padding-inline: 18px;
+  white-space: nowrap;
+}
+.live-card-camera--fullscreen .live-card-camera__fallback,
+.live-card-camera--fullscreen > .live-card-camera__message {
+  display: none;
+}
+@media (max-width: 700px) {
+  .live-card-camera--fullscreen {
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important;
+  }
+  .live-card-camera--fullscreen .live-card-camera__heading {
+    align-items: center;
+    flex-direction: row;
+  }
+  .live-card-camera--fullscreen .live-card-camera__heading > div {
+    min-width: 0;
+  }
+  .live-card-camera--fullscreen .live-card-camera__heading h3 {
+    font-size: 18px;
+  }
+  .live-card-camera--fullscreen .live-card-camera__heading > .button {
+    width: auto;
+    flex: 0 0 auto;
+    min-height: 42px;
+    padding-inline: 12px;
+  }
+  .live-card-camera--fullscreen .live-card-camera__workspace {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .live-card-camera--fullscreen .live-card-camera__controls {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .live-card-camera--fullscreen .live-card-camera__auto {
+    padding: 8px 10px;
+  }
+  .live-card-camera--fullscreen .live-card-camera__auto small {
+    display: none;
+  }
+  .live-card-camera--fullscreen .live-card-camera__buttons {
+    display: grid;
+    grid-template-columns: .7fr 1.3fr;
+  }
+}
