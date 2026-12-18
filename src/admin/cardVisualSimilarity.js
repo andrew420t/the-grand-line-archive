@@ -93,6 +93,7 @@ function histogramSimilarity(left, right) {
 /** Returns a heuristic 0–100 similarity score, not a match probability. */
 export function scoreCardVisualDescriptors(left, right) {
   if (!left || !right) return null
+  if ((!left.hasStructure && !left.hasColour) || (!right.hasStructure && !right.hasColour)) return null
   const structural = left.hasStructure && right.hasStructure
     ? cosineSimilarity(left.grayscale, right.grayscale)
     : null
