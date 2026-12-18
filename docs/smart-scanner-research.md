@@ -54,35 +54,59 @@ These are explicit next stages, not capabilities that should be described as com
 
 ## Price research
 
+### Cardmarket public files — strongest no-key European research option
+
+Cardmarket's official July 2025 update states that its product catalog export and price data export are public, updated daily, and may be imported and incorporated into other applications without extra permission or an API access point. Cardmarket's 2024 announcement also says the price guide and product catalog are downloadable on demand and are intended to support websites/apps. This is distinct from the authenticated Cardmarket API, for which new access is restricted.
+
+- One Piece game ID: `18`.
+- Product list file: `https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_18.json`.
+- Daily price guide file: `https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_18.json`.
+- Price guide metadata includes `createdAt`; rows are keyed by `idProduct` and contain fields such as `trend`, `avg`, `low`, `avg1`, `avg7` and `avg30`.
+- Product list rows include `idProduct`, `idExpansion` and `name`; the price row is joined by `idProduct`.
+- This yields EUR figures and is a natural fit for a European-facing archive; any GBP equivalent must show the FX source and conversion date.
+
+**Important identity limitation:** Cardmarket's public One Piece product list does not supply a reliable structured variant/language key that our catalogue can currently join to every printing. An open-source implementation demonstrates that multiple Cardmarket products can share one OP/EB/P card number (base, parallel, manga art, reprints, promos), and resorts to ordering product versions by price to guess which is base/parallel/manga. Its own notes flag such guesses as uncertain. We must not silently copy that heuristic into the Archive. Until we have a verified product-to-printing map, Cardmarket can only be shown as an explicitly ambiguous group of possible listings for a detected number, not as a confirmed price for an individual parallel or language.
+
+Sources:
+- Cardmarket official July 2025 public-file announcement: https://insight.cardmarket.com/en/Articles/whats-new-on-cardmarket-7-2025
+- Cardmarket official 2024 explanation of API alternatives: https://insight.cardmarket.com/en/Articles/the-state-of-cardmarket-2024
+- Cardmarket One Piece product and price file locations are documented in a public implementation: https://github.com/SpikeTheDragon40k/tcg-cardchecker
+- Cardmarket general API availability/help: https://help.cardmarket.com/en/cardmarket-api
+
+### TickerMint — richer printing-level data, paid commercial use
+
+TickerMint's One Piece developer page (updated 2026-12-17) reports a One Piece catalogue with daily TCGplayer market-price data and examples of product records that include set, card number, printing label, product ID and market price in USD. This looks much closer to the exact variant-level mapping the scanner wants.
+
+However, TickerMint explicitly states:
+- No-key access is limited to 25 lookups/day/IP, 30 days of history, and personal/non-commercial projects with a link back.
+- Using prices in a commercial app/site/tool requires its **API Commercial plan at $49/month**.
+- It prohibits mirroring/reselling the data.
+
+The Archive is a public storefront and commercial use is the relevant classification to confirm. Do not build production calls against the free quota, sign up for a trial, enter a payment card, purchase a plan, or expose any key without the owner's explicit approval. This is a possible future option, not an integration already enabled.
+
+Source: https://tickermint.cards/developers/one-piece
+
 ### TCGCSV / TCGplayer market data
 
-TCGCSV publicly mirrors category, group, product and price data originating from TCGplayer. The documented model is:
-
+TCGCSV publicly mirrors category, group, product and price data originating from TCGplayer. Its documented model is:
 - A category represents a game.
 - A group represents a set.
 - Group products contain a `productId` and may include `extendedData` such as rarity and card number.
 - Price rows are separate and are joined to products using `productId`.
 - TCGCSV says it updates daily.
-- It does not publish SKU records, so it does not provide a condition-specific price or a reliable SKU-level language/printing/condition tuple.
+- It does not publish SKU-level data, so it does not provide condition-specific prices or a full condition/language/printing tuple.
 
 The current category feed lists **One Piece Card Game as category 68**. Publicly referenced group examples include OP-18 group 24833 and OP-17 group 24736. These examples must not be used as a complete hard-coded set map; the implementation should discover groups and reconcile their names/codes.
 
-Relevant sources:
+TCGplayer's official developer guide currently says it is no longer granting new API access. TCGCSV remains a useful research source but is less attractive than Cardmarket's Europe-centred public files or TickerMint's more explicit variant-level records.
+
+Sources:
 - TCGCSV home and data model: https://tcgcsv.com/
 - TCGCSV FAQ and product/price join example: https://tcgcsv.com/faq
 - TCGCSV documentation / daily sync guidance: https://tcgcsv.com/docs
 - Current category feed: https://tcgcsv.com/tcgplayer/categories
 - One Piece category 68 groups: https://tcgcsv.com/tcgplayer/68/groups
-
-### Provider limitations
-
-- TCGplayer's official developer guide currently says it is no longer granting new API access. Existing API users must protect their private key and token and follow the API terms.
-- Cardmarket's official help page currently says it is not accepting applications for Cardmarket API access.
-- TCGCSV is therefore the strongest candidate identified for an initial **TCGplayer market-price estimate**, but it is not Cardmarket pricing and should not be labelled as such.
-
-Relevant provider pages:
 - TCGplayer API access note: https://docs.tcgplayer.com/docs/getting-started
-- Cardmarket API availability: https://help.cardmarket.com/en/cardmarket-api
 
 ### Price integration rules
 
@@ -90,10 +114,10 @@ Relevant provider pages:
 2. Match a price row to a product only after the product's set, card number, language/market and printing identity have been checked.
 3. Keep normal, parallel, alternate-art, SP, promo and DON!! entries distinct.
 4. Do not substitute an English price for a Japanese or Chinese printing.
-5. If the provider cannot distinguish a finish or language, mark that price as ambiguous/unavailable instead of borrowing a nearby product's price.
-6. Show provider name, source currency, update time/date and the type of figure (for example, TCGplayer market-price estimate).
-7. TCGCSV does not expose condition-level SKU prices or individual sold listings. Do not present its market estimate as a guaranteed sale price or a condition-specific quote.
-8. If converting USD into GBP, preserve the underlying USD source value and display the conversion as an estimate with the FX source and conversion date.
+5. If the provider cannot distinguish a finish or language, mark the price as ambiguous/unavailable instead of borrowing a nearby product's price.
+6. Show provider name, source currency, update time/date and the type of figure (for example, Cardmarket trend or TCGplayer market-price estimate).
+7. Do not present a market trend as a guaranteed sale price or a condition-specific quote.
+8. If converting EUR/USD into GBP, preserve the source-currency value and display the conversion as an estimate with the FX source and conversion date.
 9. The scan-session total should sum only user-confirmed printings with a verified price mapping. Show how many scanned cards are priced; never silently treat unpriced cards as £0.
 
 ## Next implementation stages
