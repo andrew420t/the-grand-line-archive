@@ -126,7 +126,10 @@ export default function AdminDashboard({
   const addLiveScanPhoto = (file) => {
     if (!file || !String(file.type || '').startsWith('image/')) return
     const previousPhotos = photosRef.current
-    previousPhotos.filter((photo) => photo.role === 'front').forEach((photo) => {
+    // A live capture starts a new single-card scan. Remove the previous
+    // front and back photos together so an old card back cannot leak into
+    // the next card's OCR/catalogue result.
+    previousPhotos.forEach((photo) => {
       if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl)
     })
     const photo = {
@@ -140,7 +143,7 @@ export default function AdminDashboard({
       numberCrop: false,
       numberCropAspectRatio: null,
     }
-    const nextPhotos = [...previousPhotos.filter((entry) => entry.role !== 'front'), photo].slice(-12)
+    const nextPhotos = [photo]
     photosRef.current = nextPhotos
     setPhotos(nextPhotos)
     setScanFields(blankScanFields())
