@@ -38,6 +38,7 @@ import { getCatalogueImageCandidates } from './catalogueImageCandidates.js'
 import { CARD_FIELDS } from './cardParser'
 import { attachLibraryPhotoToProduct, ensurePhotoStorageReady, getProductImagePaths, listLibraryPhotos, removeLocalPhotos, removeStoredPhotos, uploadProductPhotos } from './productStorage'
 import CardScanner from './CardScanner'
+import LiveCardCamera from './LiveCardCamera'
 import PhotoStudio from './PhotoStudio'
 import QuickAddPanel from './QuickAddPanel'
 import ArchivePublicationControl from './ArchivePublicationControl'
@@ -118,7 +119,38 @@ export default function AdminDashboard({
   const [scanVersion, setScanVersion] = useState(0)
   const [scanMode, setScanMode] = useState('full-card')
   const [rawText, setRawText] = useState('')
+  const [autoScanToken, setAutoScanToken] = useState(0)
+  const [scannerBusy, setScannerBusy] = useState(false)
   const [returnToSampleLibrary, setReturnToSampleLibrary] = useState(false)
+
+  const addLiveScanPhoto = (file) => {
+    if (!file || !String(file.type || '').startsWith('image/')) return
+    const previousPhotos = photosRef.current
+    // A live capture starts a new single-card scan. Remove the previous
+    // front and back photos together so an old card back cannot leak into
+    // the next card's OCR/catalogue result.
+    previousPhotos.forEach((photo) => {
+      if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl)
+    })
+    const photo = {
+      id: globalThis.crypto?.randomUUID?.() || `live-${Date.now()}`,
+      file,
+      previewUrl: URL.createObjectURL(file),
+      name: file.name || 'Live card scan',
+      role: 'front',
+      rotation: 0,
+      cropToCard: false,
+      numberCrop: false,
+      numberCropAspectRatio: null,
+    }
+    const nextPhotos = [photo]
+    photosRef.current = nextPhotos
+    setPhotos(nextPhotos)
+    setScanFields(blankScanFields())
+    setRawText('')
+    setScanMode('full-card')
+    setAutoScanToken((current) => current + 1)
+  }
 
   const addReferenceCardToStock = (referenceCard, { returnToLibrary = false } = {}) => {
     setReturnToSampleLibrary(returnToLibrary)
@@ -299,13 +331,16 @@ export default function AdminDashboard({
           setRawText={setRawText}
           scanMode={scanMode}
           onScanModeChange={setScanMode}
+          autoScanToken={autoScanToken}
+          onBusyChange={setScannerBusy}
           onContinue={() => {
             setScanVersion((current) => current + 1)
             setActiveSection('add-stock')
           }}
         />
         <div className="admin-photo-workspace">
-          <div className="admin-photo-workspace__heading"><p className="eyebrow">01 · CARD PHOTOGRAPH</p><h3>Capture or upload the card before scanning.</h3></div>
+          <div className="admin-photo-workspace__heading"><p className="eyebrow">01 · CARD PHOTOGRAPH</p><h3>Scan live, take a photo, or upload.</h3></div>
+          <LiveCardCamera onCapture={addLiveScanPhoto} disabled={scannerBusy} />
           <PhotoStudio photos={photos} onPhotosChange={setPhotos} onNumberScannerRequested={() => setScanMode('number-only')} />
         </div>
       </div>

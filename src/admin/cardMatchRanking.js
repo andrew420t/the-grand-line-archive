@@ -11,7 +11,7 @@ const hasStrongNumberEvidence = (evidence) => Boolean(evidence && (
   (evidence.occurrences || 0) >= 2 || (evidence.confidence || 0) >= 60
 ))
 
-export function rankCatalogueMatches(matches = [], detectedName = '', detectedLanguage = '', rememberedId = '', numberEvidence = {}) {
+export function rankCatalogueMatches(matches = [], detectedName = '', detectedLanguage = '', rememberedId = '', numberEvidence = {}, visualEvidence = {}) {
   const name = normalize(detectedName)
   const language = languageFamily(detectedLanguage)
   return matches.map((match) => {
@@ -28,16 +28,25 @@ export function rankCatalogueMatches(matches = [], detectedName = '', detectedLa
       remembered: match.id === rememberedId,
       numberEvidence: evidence,
       strongNumberEvidence: hasStrongNumberEvidence(evidence),
+      visualSimilarity: typeof visualEvidence[match.id] === 'number' && Number.isFinite(visualEvidence[match.id]) ? visualEvidence[match.id] : null,
     }
   }).sort((a, b) => {
     const strongNumberDifference = Number(b.strongNumberEvidence) - Number(a.strongNumberEvidence)
     if (strongNumberDifference) return strongNumberDifference
-    // Only compare strength metrics when both candidates have strong evidence.
+    // Printed-number evidence always wins over visual similarity, including when
+    // two different OCR numbers both pass the strong-evidence threshold.
     if (a.strongNumberEvidence && b.strongNumberEvidence) {
       const occurrenceDifference = (b.numberEvidence?.occurrences || 0) - (a.numberEvidence?.occurrences || 0)
       if (occurrenceDifference) return occurrenceDifference
       const confidenceDifference = (b.numberEvidence?.confidence || 0) - (a.numberEvidence?.confidence || 0)
       if (confidenceDifference) return confidenceDifference
+    }
+    // Visual similarity is only a printing-level tie-breaker for the same
+    // detected card number. It can never promote a different card number.
+    const sameLanguage = languageFamily(a.match.languageCode || a.match.language) === languageFamily(b.match.languageCode || b.match.language)
+    if (a.match.cardNumber === b.match.cardNumber && sameLanguage && a.visualSimilarity !== null && b.visualSimilarity !== null) {
+      const visualDifference = b.visualSimilarity - a.visualSimilarity
+      if (Math.abs(visualDifference) >= 4) return visualDifference
     }
     return Number(b.exactNameMatch) - Number(a.exactNameMatch) ||
       Number(b.nameMatch) - Number(a.nameMatch) ||

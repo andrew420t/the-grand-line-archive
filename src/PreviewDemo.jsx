@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Anchor, ArrowLeft, ArrowRight, LockKeyhole, ShieldCheck } from 'lucide-react'
 import CardScanner from './admin/CardScanner'
+import LiveCardCamera from './admin/LiveCardCamera'
 import { CARD_FIELDS } from './admin/cardParser'
 
 const SAMPLE_CARDS = [
@@ -21,16 +22,31 @@ export default function PreviewDemo() {
   const [fields, setFields] = useState(emptyFields)
   const [rawText, setRawText] = useState('')
   const [notice, setNotice] = useState('')
+  const [autoScanToken, setAutoScanToken] = useState(0)
+  const [scannerBusy, setScannerBusy] = useState(false)
   const cards = useMemo(() => SAMPLE_CARDS.filter((card) => [card.name, card.number, card.set, card.rarity, card.language].join(' ').toLowerCase().includes(query.toLowerCase())), [query])
 
-  const addPhoto = (event) => {
-    const file = event.target.files?.[0]
-    if (!file) return
+  const replacePreviewPhoto = (file) => {
+    if (!file || !String(file.type || '').startsWith('image/')) return
     setPhotos((current) => {
       current.forEach((photo) => URL.revokeObjectURL(photo.previewUrl))
       return [{ id: 'preview-front', role: 'front', file, previewUrl: URL.createObjectURL(file) }]
     })
+    setFields(emptyFields())
+    setRawText('')
     setNotice('Photo added locally. It has not been uploaded.')
+  }
+
+  const addPhoto = (event) => {
+    replacePreviewPhoto(event.target.files?.[0])
+    // Allow the same file to be selected again after changing the lighting/crop.
+    event.target.value = ''
+  }
+
+  const addLiveScanPhoto = (file) => {
+    replacePreviewPhoto(file)
+    setAutoScanToken((current) => current + 1)
+    setNotice('Live capture added locally. OCR and catalogue matching are starting; no photo was uploaded.')
   }
 
   return (
@@ -77,11 +93,12 @@ export default function PreviewDemo() {
           <button className="text-link" onClick={() => setPage('shop')}><ArrowLeft size={15} /> Return to preview shop</button>
           <div className="admin-dashboard__heading"><div><p className="eyebrow"><LockKeyhole size={14} /> AUTHORISED PERSONNEL · DEMO</p><h1>Captain's <em>Quarters.</em></h1><p>Demo access only — no administrator account or database session is created.</p></div><span className="admin-role"><ShieldCheck size={14} /> Read-only sandbox</span></div>
           <section className="admin-view">
-            <div className="admin-view-heading"><div><p className="eyebrow">SCANNER WORKBENCH</p><h2>Test a card scan.</h2><p>Upload a card photo below. OCR and catalogue lookup run in your browser; scan memory and database writes are disabled because this preview has no Supabase connection.</p></div></div>
-            <label className="form-field"><span>Card front photograph</span><input type="file" accept="image/*" onChange={addPhoto} /></label>
+            <div className="admin-view-heading"><div><p className="eyebrow">SCANNER WORKBENCH</p><h2>Test a card scan.</h2><p>Try the live camera or use a still photo. OCR and catalogue lookup run in your browser; scan memory and database writes are disabled because this preview has no Supabase connection.</p></div></div>
+            <LiveCardCamera onCapture={addLiveScanPhoto} disabled={scannerBusy} />
+            <label className="form-field"><span>Or choose a card photograph</span><input type="file" accept="image/*" capture="environment" onChange={addPhoto} /></label>
             {photos[0]?.previewUrl && <img src={photos[0].previewUrl} alt="Local preview of uploaded card" style={{ maxWidth: '320px', width: '100%', borderRadius: '12px' }} />}
             {notice && <p role="status">{notice}</p>}
-            <CardScanner photos={photos} fields={fields} setFields={setFields} rawText={rawText} setRawText={setRawText} onContinue={() => setNotice('Scan results are ready for review. Saving to inventory is disabled in this safe demo.')} disableRecognitionMemory />
+            <CardScanner photos={photos} fields={fields} setFields={setFields} rawText={rawText} setRawText={setRawText} autoScanToken={autoScanToken} onBusyChange={setScannerBusy} onContinue={() => setNotice('Scan results are ready for review. Saving to inventory is disabled in this safe demo.')} disableRecognitionMemory />
             <div className="admin-security-note"><ShieldCheck size={16} /><span>Demo mode cannot create products, edit stock, upload images, change orders, or modify website settings.</span></div>
           </section>
         </main>

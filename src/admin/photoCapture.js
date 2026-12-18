@@ -44,6 +44,7 @@ export function calculateCameraFrameCrop({
   videoTop = null,
   videoWidth = null,
   videoHeight = null,
+  objectFit = 'contain',
 }) {
   const hasRenderedVideoBox = [videoLeft, videoTop, videoWidth, videoHeight].every((value) => value !== null && value !== undefined && Number.isFinite(Number(value)))
   const values = [sourceWidth, sourceHeight, previewWidth, previewHeight, frameLeft, frameTop, frameWidth, frameHeight, zoom].map(Number)
@@ -58,7 +59,9 @@ export function calculateCameraFrameCrop({
   // When supplied, the video box is measured after CSS zoom transforms. Its
   // DOM rectangle therefore describes the exact rendered image container;
   // object-fit: contain letterboxing is calculated inside that rectangle.
-  const fit = Math.min(boxWidth / sourceWidth, boxHeight / sourceHeight)
+  const fit = objectFit === 'cover'
+    ? Math.max(boxWidth / sourceWidth, boxHeight / sourceHeight)
+    : Math.min(boxWidth / sourceWidth, boxHeight / sourceHeight)
   const width = sourceWidth * fit
   const height = sourceHeight * fit
   const scale = hasRenderedVideoBox || hardwareZoom ? 1 : zoom
