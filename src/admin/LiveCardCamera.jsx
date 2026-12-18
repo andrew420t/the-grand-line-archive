@@ -1,0 +1,296 @@
+import { useEffect, useRef, useState } from 'react'
+import { Camera, CheckCircle2, FlipHorizontal, ScanLine, X } from 'lucide-react'
+import { calculateCameraFrameCrop } from './photoCapture'
+
+function getGuideCrop(video, preview, guide) {
+  if (!video?.videoWidth || !video?.videoHeight || !preview || !guide) return null
+  const p = preview.getBoundingClientRect()
+  const f = guide.getBoundingClientRect()
+  const v = video.getBoundingClientRect()
+  return calculateCameraFrameCrop({
+    sourceWidth: video.videoWidth,
+    sourceHeight: video.videoHeight,
+    previewWidth: p.width,
+    previewHeight: p.height,
+    videoLeft: v.left - p.left,
+    videoTop: v.top - p.top,
+    videoWidth: v.width,
+    videoHeight: v.height,
+    frameLeft: f.left - p.left,
+    frameTop: f.top - p.top,
+    frameWidth: f.width,
+    frameHeight: f.height,
+    hardwareZoom: true,
+  })
+}
+
+function measureFrame(canvas, context, video) {
+  if (!video?.videoWidth || !video?.videoHeight) return null
+  const crop = getGuideCrop(video, canvas, canvas.__guide)
+  if (!crop) return null
+  context.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height)
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+  let texture = 0
+  let count = 0
+  for (let y = 1; y < canvas.height; y += 1) {
+    for (let x = 1; x < canvas.width; x += 1) {
+      const index = (y * canvas.width + x) * 4
+      const left = index - 4
+      const above = index - canvas.width * 4
+      const luminance = pixels[index] * 0.299 + pixels[index + 1] * 0.587 + pixels[index + 2] * 0.114
+      const leftLuminance = pixels[left] * 0.299 + pixels[left + 1] * 0.587 + pixels[left + 2] * 0.114
+      const aboveLuminance = pixels[above] * 0.299 + pixels[above + 1] * 0.587 + pixels[above + 2] * 0.114
+      texture += Math.abs(luminance - leftLuminance) + Math.abs(luminance - aboveLuminance)
+      count += 2
+    }
+  }
+  return { pixels, texture: count ? texture / count : 0 }
+}
+
+function averageMotion(current, previous) {
+  if (!current || !previous || current.length !== previous.length) return Infinity
+  let difference = 0
+  for (let index = 0; index < current.length; index += 16) {
+    difference += Math.abs(current[index] - previous[index])
+    difference += Math.abs(current[index + 1] - previous[index + 1])
+    difference += Math.abs(current[index + 2] - previous[index + 2])
+  }
+  const sampledPixels = Math.ceil(current.length / 16)
+  return difference / Math.max(1, sampledPixels * 3)
+}
+
+export default function LiveCardCamera({ onCapture, disabled = false }) {
+  const [cameraActive, setCameraActive] = useState(false)
+  const [facingMode, setFacingMode] = useState('environment')
+  const [autoCapture, setAutoCapture] = useState(false)
+  const [steady, setSteady] = useState(false)
+  const [capturing, setCapturing] = useState(false)
+  const [cameraError, setCameraError] = useState('')
+  const [captureMessage, setCaptureMessage] = useState('')
+  const [cameraLabel, setCameraLabel] = useState('Rear camera')
+  const videoRef = useRef(null)
+  const previewRef = useRef(null)
+  const guideRef = useRef(null)
+  const streamRef = useRef(null)
+  const captureRef = useRef(null)
+  const autoCaptureRef = useRef(false)
+  const busyRef = useRef(false)
+
+  autoCaptureRef.current = autoCapture
+  busyRef.current = disabled || capturing
+
+  useEffect(() => {
+    if (!cameraActive) return undefined
+    let active = true
+    let stream
+
+    const start = async () => {
+      setCameraError('')
+      setCaptureMessage('')
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraError('Live camera access is unavailable here. Use the Take photo or Upload option below.')
+        return
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: facingMode },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+            frameRate: { ideal: 30, max: 30 },
+          },
+          audio: false,
+        })
+        if (!active) {
+          stream.getTracks().forEach((track) => track.stop())
+          return
+        }
+        streamRef.current = stream
+        const track = stream.getVideoTracks()[0]
+        const capabilities = track?.getCapabilities?.()
+        if (capabilities?.focusMode?.includes?.('continuous')) {
+          try { await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }) } catch { /* Device autofocus remains available. */ }
+        }
+        const video = videoRef.current
+        if (video) {
+          video.srcObject = stream
+          await video.play()
+        }
+        if (!active) return
+        const settings = track?.getSettings?.() || {}
+        setCameraLabel(settings.facingMode === 'user' ? 'Front camera' : 'Rear camera')
+      } catch (error) {
+        stream?.getTracks().forEach((track) => track.stop())
+        if (!active) return
+        const message = error?.name === 'NotAllowedError'
+          ? 'Camera permission was denied. Allow camera access in your browser settings, or use Take photo below.'
+          : error?.name === 'NotFoundError'
+            ? 'No camera was found. Use Take photo or Upload below.'
+            : `Could not start the live camera: ${error?.message || 'unknown camera error'}`
+        setCameraError(message)
+      }
+    }
+
+    start()
+    return () => {
+      active = false
+      stream?.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+      if (videoRef.current) videoRef.current.srcObject = null
+      setSteady(false)
+    }
+  }, [cameraActive, facingMode])
+
+  useEffect(() => {
+    if (!cameraActive) return undefined
+    const canvas = document.createElement('canvas')
+    canvas.width = 48
+    canvas.height = 66
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) return undefined
+    canvas.__guide = guideRef.current
+    let frameId = 0
+    let lastSampleAt = 0
+    let previousPixels = null
+    let stableFrames = 0
+    let lastAutoCaptureAt = 0
+
+    const sample = (timestamp) => {
+      if (timestamp - lastSampleAt >= 220 && videoRef.current?.readyState >= 2) {
+        lastSampleAt = timestamp
+        canvas.__guide = guideRef.current
+        const current = measureFrame(canvas, context, videoRef.current)
+        if (current) {
+          const motion = averageMotion(current.pixels, previousPixels)
+          const hasDetail = current.texture > 7
+          if (motion < 5.5 && hasDetail) stableFrames += 1
+          else stableFrames = 0
+          const ready = stableFrames >= 4
+          setSteady((value) => value === ready ? value : ready)
+          if (autoCaptureRef.current && ready && !busyRef.current && timestamp - lastAutoCaptureAt > 3500) {
+            lastAutoCaptureAt = timestamp
+            stableFrames = 0
+            captureRef.current?.()
+          }
+          previousPixels = current.pixels
+        } else {
+          stableFrames = 0
+          previousPixels = null
+          setSteady(false)
+        }
+      }
+      frameId = requestAnimationFrame(sample)
+    }
+    frameId = requestAnimationFrame(sample)
+    return () => cancelAnimationFrame(frameId)
+  }, [cameraActive])
+
+  const captureCard = async () => {
+    const video = videoRef.current
+    if (busyRef.current || !video?.videoWidth || !video?.videoHeight) return
+    busyRef.current = true
+    setCapturing(true)
+    setCameraError('')
+    try {
+      if (typeof video.requestVideoFrameCallback === 'function') {
+        await new Promise((resolve) => {
+          let done = false
+          const finish = () => { if (!done) { done = true; resolve() } }
+          video.requestVideoFrameCallback(finish)
+          setTimeout(finish, 700)
+        })
+      }
+      const crop = getGuideCrop(video, previewRef.current, guideRef.current)
+      if (!crop) throw new Error('Keep the full card inside the gold guide and try again.')
+      const maxHeight = 2400
+      const scale = Math.min(1, maxHeight / crop.height)
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(crop.width * scale))
+      canvas.height = Math.max(1, Math.round(crop.height * scale))
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('Image capture is unavailable in this browser.')
+      context.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height)
+      const blob = await new Promise((resolve, reject) => canvas.toBlob(
+        (value) => value ? resolve(value) : reject(new Error('The card image could not be created.')),
+        'image/jpeg',
+        0.96,
+      ))
+      const file = new File([blob], `live-card-${Date.now()}.jpg`, { type: 'image/jpeg' })
+      await onCapture?.(file)
+      setCaptureMessage(`Captured card · ${canvas.width} × ${canvas.height}px · OCR starting`)
+      setSteady(false)
+    } catch (error) {
+      setCameraError(error?.message || 'The card could not be captured.')
+    } finally {
+      busyRef.current = disabled
+      setCapturing(false)
+    }
+  }
+
+  captureRef.current = captureCard
+
+  const closeCamera = () => {
+    setCameraActive(false)
+    setAutoCapture(false)
+    streamRef.current?.getTracks().forEach((track) => track.stop())
+    streamRef.current = null
+  }
+
+  return (
+    <section className="live-card-camera" aria-labelledby="live-card-camera-title">
+      <div className="live-card-camera__heading">
+        <div>
+          <p className="eyebrow"><ScanLine size={14} /> SMART SCANNER · LIVE CAMERA</p>
+          <h3 id="live-card-camera-title">Frame the card. <em>Find its printing.</em></h3>
+          <p>Capture a card inside the guide. The existing OCR and catalogue confirmation will then check the number, language and possible printings.</p>
+        </div>
+        {!cameraActive ? (
+          <button className="button button--gold" type="button" disabled={disabled} onClick={() => { setCameraError(''); setCameraActive(true) }}>
+            <Camera size={16} /> Open live scanner
+          </button>
+        ) : (
+          <button className="button button--quiet" type="button" onClick={closeCamera}><X size={15} /> Close camera</button>
+        )}
+      </div>
+
+      {cameraActive && (
+        <div className="live-card-camera__workspace">
+          <div className="live-card-camera__preview" ref={previewRef}>
+            <video ref={videoRef} autoPlay muted playsInline aria-label="Live card camera preview" />
+            <div className="live-card-camera__shade" />
+            <div className={steady ? 'live-card-camera__guide is-steady' : 'live-card-camera__guide'} ref={guideRef}>
+              <span>Place one card inside</span>
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+            <div className="live-card-camera__camera-label">{cameraLabel}</div>
+            <div className={steady ? 'live-card-camera__status is-ready' : 'live-card-camera__status'}>
+              {steady ? <CheckCircle2 size={14} /> : <span className="live-card-camera__status-dot" />}
+              {steady ? 'Frame steady' : 'Align card and hold still'}
+            </div>
+          </div>
+          <div className="live-card-camera__controls">
+            <label className="live-card-camera__auto">
+              <input type="checkbox" checked={autoCapture} disabled={disabled || capturing} onChange={(event) => setAutoCapture(event.target.checked)} />
+              <span><strong>Auto capture</strong><small>Capture when the image is steady and detailed.</small></span>
+            </label>
+            <div className="live-card-camera__buttons">
+              <button className="button button--outline" type="button" disabled={capturing || disabled} onClick={() => setFacingMode((current) => current === 'environment' ? 'user' : 'environment')}>
+                <FlipHorizontal size={15} /> Flip
+              </button>
+              <button className="button button--gold live-card-camera__shutter" type="button" disabled={capturing || disabled} onClick={captureCard}>
+                <Camera size={17} /> {capturing ? 'Capturing…' : 'Scan card'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {cameraError && <p className="form-error" role="alert">{cameraError}</p>}
+      {captureMessage && <p className="live-card-camera__message" role="status">{captureMessage}</p>}
+      <p className="live-card-camera__fallback">Prefer the device camera? Use the existing Take photo or Upload controls below. The original scanner and manual crop remain available.</p>
+    </section>
+  )
+}
