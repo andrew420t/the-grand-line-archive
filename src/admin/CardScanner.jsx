@@ -430,7 +430,7 @@ export default function CardScanner({
         onContinue?.()
       }
       let memoryMessage = ''
-      if (frontPhoto?.file && !disableRecognitionMemory) {
+      if (frontPhoto?.file && !disableRecognitionMemory && !smartMode) {
         try {
           const result = await rememberVerifiedCardImage(frontPhoto.file, selectedAutoMatch)
           memoryMessage = result.shared?.saved
