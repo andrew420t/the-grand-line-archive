@@ -270,3 +270,15 @@ test('visual evidence does not outrank a stronger card-number reading', () => {
   )
   assert.equal(ranked[0].match.id, 'right')
 })
+
+
+test('visual evidence cannot reorder distinct card numbers with different strong OCR evidence', () => {
+  const ranked = rankCatalogueMatches([
+    { id: 'wrong', name: 'Other card', language: 'English', cardNumber: 'OP18-018' },
+    { id: 'right', name: 'Saint Shamrock', language: 'English', cardNumber: 'OP18-119' },
+  ], 'Saint Shamrock', 'English', '', {
+    'OP18-018': { occurrences: 2, confidence: 64 },
+    'OP18-119': { occurrences: 3, confidence: 82 },
+  }, { wrong: 100, right: 10 })
+  assert.equal(ranked[0].match.id, 'right')
+})
