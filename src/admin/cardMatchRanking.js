@@ -11,7 +11,7 @@ const hasStrongNumberEvidence = (evidence) => Boolean(evidence && (
   (evidence.occurrences || 0) >= 2 || (evidence.confidence || 0) >= 60
 ))
 
-export function rankCatalogueMatches(matches = [], detectedName = '', detectedLanguage = '', rememberedId = '', numberEvidence = {}) {
+export function rankCatalogueMatches(matches = [], detectedName = '', detectedLanguage = '', rememberedId = '', numberEvidence = {}, visualEvidence = {}) {
   const name = normalize(detectedName)
   const language = languageFamily(detectedLanguage)
   return matches.map((match) => {
@@ -28,10 +28,16 @@ export function rankCatalogueMatches(matches = [], detectedName = '', detectedLa
       remembered: match.id === rememberedId,
       numberEvidence: evidence,
       strongNumberEvidence: hasStrongNumberEvidence(evidence),
+      visualSimilarity: Number.isFinite(Number(visualEvidence[match.id])) ? Number(visualEvidence[match.id]) : null,
     }
   }).sort((a, b) => {
     const strongNumberDifference = Number(b.strongNumberEvidence) - Number(a.strongNumberEvidence)
     if (strongNumberDifference) return strongNumberDifference
+    // A meaningful image-score gap can distinguish printings that share a card number.
+    if (a.visualSimilarity !== null && b.visualSimilarity !== null) {
+      const visualDifference = b.visualSimilarity - a.visualSimilarity
+      if (Math.abs(visualDifference) >= 4) return visualDifference
+    }
     // Only compare strength metrics when both candidates have strong evidence.
     if (a.strongNumberEvidence && b.strongNumberEvidence) {
       const occurrenceDifference = (b.numberEvidence?.occurrences || 0) - (a.numberEvidence?.occurrences || 0)
