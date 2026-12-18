@@ -7602,6 +7602,24 @@ h2 em {
   border: 1px solid rgba(201, 168, 102, .38);
   border-radius: 12px;
 }
+.live-card-camera__native-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.live-card-camera__entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.live-card-camera__entry-actions .button { min-height: 42px; }
 .live-card-camera__heading {
   display: flex;
   align-items: center;

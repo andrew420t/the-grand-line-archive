@@ -70,6 +70,7 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
   const [captureMessage, setCaptureMessage] = useState('')
   const [cameraLabel, setCameraLabel] = useState('Rear camera')
   const videoRef = useRef(null)
+  const stillPhotoInputRef = useRef(null)
   const previewRef = useRef(null)
   const guideRef = useRef(null)
   const streamRef = useRef(null)
@@ -188,6 +189,33 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
     return () => cancelAnimationFrame(frameId)
   }, [cameraActive, active])
 
+  const captureNativeStillPhoto = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (!file.type?.startsWith('image/')) {
+      setCameraError('The camera did not return a supported photograph. Please try again.')
+      return
+    }
+    if (busyRef.current) return
+    busyRef.current = true
+    setCapturing(true)
+    setCameraError('')
+    try {
+      // Preserve the original device photograph; do not downscale it to the
+      // live preview dimensions or apply an unverified viewfinder crop.
+      await onCapture?.(file)
+      setCaptureMessage('Still photograph captured · ' + (file.type || 'image') + ' · ' + Math.round(file.size / 1024) + ' KB · original image sent for recognition')
+      setSteady(false)
+      closeCamera()
+    } catch (error) {
+      setCameraError(error?.message || 'The still photograph could not be added.')
+    } finally {
+      busyRef.current = disabled
+      setCapturing(false)
+    }
+  }
+
   const captureCard = async () => {
     const video = videoRef.current
     if (busyRef.current || !video?.videoWidth || !video?.videoHeight) return
@@ -280,6 +308,15 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
 
   return (
     <section className={cameraActive ? "live-card-camera live-card-camera--fullscreen" : "live-card-camera"} aria-labelledby="live-card-camera-title">
+      <input
+        ref={stillPhotoInputRef}
+        className="live-card-camera__native-input"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={captureNativeStillPhoto}
+        aria-label="Take a still photograph of the card"
+      />
       <div className="live-card-camera__heading">
         <div>
           <p className="eyebrow"><ScanLine size={14} /> SMART SCANNER · LIVE CAMERA</p>
@@ -287,9 +324,14 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
           <p>Capture a card inside the guide. The existing OCR and catalogue confirmation will then check the number, language and possible printings.</p>
         </div>
         {!cameraActive ? (
-          <button className="button button--gold" type="button" disabled={disabled} onClick={() => { setCameraError(''); setCameraActive(true) }}>
-            <Camera size={16} /> Open live scanner
-          </button>
+          <div className="live-card-camera__entry-actions">
+            <button className="button button--gold" type="button" disabled={disabled || capturing} onClick={() => { setCameraError(''); stillPhotoInputRef.current?.click() }}>
+              <Camera size={16} /> Take still photo
+            </button>
+            <button className="button button--outline" type="button" disabled={disabled || capturing} onClick={() => { setCameraError(''); setCameraActive(true) }}>
+              <ScanLine size={16} /> Use live camera instead
+            </button>
+          </div>
         ) : (
           <button className="button button--quiet" type="button" onClick={closeCamera}><X size={15} /> Close camera</button>
         )}
@@ -332,7 +374,7 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
 
       {cameraError && <p className="form-error" role="alert">{cameraError}</p>}
       {captureMessage && <p className="live-card-camera__message" role="status">{captureMessage}</p>}
-      <p className="live-card-camera__fallback">Prefer the device camera? Use the existing Take photo or Upload controls below. The original scanner and manual crop remain available.</p>
+      <p className="live-card-camera__fallback">Still-photo capture uses the device camera flow and preserves the original photograph for recognition. Live preview is an optional fallback. Review the crop and every suggested match before saving.</p>
     </section>
   )
 }
