@@ -353,8 +353,9 @@ export default function AdminDashboard({
           <div className="admin-view-heading">
             <div><p className="eyebrow">LIVE CAMERA · CATALOGUE MATCHING</p><h2>Smart card scanner.</h2><p>Point your camera at a card. The live guide helps frame it; capture a still to run the catalogue recognition workflow. Your original photo scanner remains separate.</p></div>
           </div>
-          <LiveCardCamera onCapture={addSmartScanPhoto} disabled={smartScannerBusy} />
+          <LiveCardCamera onCapture={addSmartScanPhoto} disabled={smartScannerBusy} active={activeSection === "smart-scanner"} />
           <CardScanner
+            smartMode
             photos={smartPhotos}
             fields={smartScanFields}
             setFields={setSmartScanFields}
