@@ -7661,8 +7661,9 @@ h2 em {
 .live-card-camera__guide {
   position: relative;
   z-index: 2;
-  width: 83%;
-  max-height: 83%;
+  height: 83%;
+  width: auto;
+  max-width: 83%;
   aspect-ratio: 2.5 / 3.5;
   border: 2px solid rgba(226, 192, 117, .96);
   border-radius: 7px;
