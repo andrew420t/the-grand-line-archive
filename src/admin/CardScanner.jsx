@@ -29,6 +29,7 @@ export default function CardScanner({
   onScanModeChange,
   autoScanToken = 0,
   onBusyChange = () => {},
+  smartMode = false,
 }) {
   const [recognitionLanguage, setRecognitionLanguage] = useState('eng')
   const [internalScanMode, setInternalScanMode] = useState('full-card')
@@ -411,11 +412,13 @@ export default function CardScanner({
 
   const applyCatalogueMatch = (match) => {
     const values = catalogueMatchToForm(match)
-    setFields((current) => ({
-      ...current,
-      ...mergeCatalogueScannerFields(current, values),
-    }))
+    const nextFields = {
+      ...fields,
+      ...mergeCatalogueScannerFields(fields, values),
+    }
+    setFields(nextFields)
     setStatus('Catalogue details filled in. Check each value against the physical card before saving.')
+    return nextFields
   }
 
   const selectedAutoMatch = rankedAutoMatches.find((item) => item.match.id === selectedAutoMatchId)?.match
@@ -423,10 +426,13 @@ export default function CardScanner({
 
   const confirmAutoMatch = async () => {
     if (selectedAutoMatch) {
-      applyCatalogueMatch(selectedAutoMatch)
+      const confirmedFields = applyCatalogueMatch(selectedAutoMatch)
       setMatchConfirmationOpen(false)
+      if (smartMode) {
+        onContinue?.(confirmedFields)
+      }
       let memoryMessage = ''
-      if (frontPhoto?.file && !disableRecognitionMemory) {
+      if (frontPhoto?.file && !disableRecognitionMemory && !smartMode) {
         try {
           const result = await rememberVerifiedCardImage(frontPhoto.file, selectedAutoMatch)
           memoryMessage = result.shared?.saved
@@ -450,7 +456,7 @@ export default function CardScanner({
   }
 
   return (
-    <section className="scanner-panel">
+    <section className={smartMode ? "scanner-panel scanner-panel--smart" : "scanner-panel"}>
       <div className="admin-section-heading">
         <div>
           <p className="eyebrow"><ScanLine size={14} /> CARD SCANNER · BROWSER OCR</p>
