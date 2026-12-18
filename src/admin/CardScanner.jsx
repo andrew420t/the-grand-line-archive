@@ -62,6 +62,7 @@ export default function CardScanner({
   const [manualCropConfirmedForFile, setManualCropConfirmedForFile] = useState(null)
   const [manualCropSelectionMade, setManualCropSelectionMade] = useState(false)
   const [manualCropPercent, setManualCropPercent] = useState({ x: 0, y: 0, width: 100, height: 100 })
+  const smartResultRef = useRef(null)
   const cropPreviewRef = useRef(null)
   const cropDragRef = useRef(null)
   const numberViewfinderRef = useRef(null)
@@ -365,6 +366,12 @@ export default function CardScanner({
     }
   }
 
+  useEffect(() => {
+    if (smartMode && !scanning && status && progress === 100) {
+      requestAnimationFrame(() => smartResultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
+    }
+  }, [smartMode, scanning, status, progress])
+
   const autoScanRunner = useRef(null)
   autoScanRunner.current = scanCard
   const lastAutoScanToken = useRef(0)
@@ -505,7 +512,7 @@ export default function CardScanner({
       </div>
 
       {smartMode && (
-        <section className="scanner-smart-result" aria-live="polite" aria-labelledby="scanner-smart-result-title">
+        <section ref={smartResultRef} className="scanner-smart-result" aria-live="polite" aria-labelledby="scanner-smart-result-title">
           <div className="scanner-smart-result__heading">
             <div>
               <p className="eyebrow">SMART SCANNER · LIVE RESULT</p>
