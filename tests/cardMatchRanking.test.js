@@ -233,3 +233,40 @@ test('local recognition memory wins a visual-similarity tie deterministically', 
   )
   assert.equal(selected.source, 'local')
 })
+
+
+test('visual similarity ranks the more visually similar printing when OCR evidence is tied', () => {
+  const matches = [
+    { id: 'base', name: 'Saint Shamrock', language: 'English', cardNumber: 'OP18-119' },
+    { id: 'parallel', name: 'Saint Shamrock', language: 'English', cardNumber: 'OP18-119' },
+  ]
+  const ranked = rankCatalogueMatches(
+    matches,
+    'Saint Shamrock',
+    'English',
+    '',
+    { 'OP18-119': { occurrences: 2, confidence: 90 } },
+    { base: 52, parallel: 91 },
+  )
+  assert.equal(ranked[0].match.id, 'parallel')
+  assert.equal(ranked[0].visualSimilarity, 91)
+})
+
+test('visual evidence does not outrank a stronger card-number reading', () => {
+  const matches = [
+    { id: 'wrong', name: 'Other card', language: 'English', cardNumber: 'OP18-018' },
+    { id: 'right', name: 'Saint Shamrock', language: 'English', cardNumber: 'OP18-119' },
+  ]
+  const ranked = rankCatalogueMatches(
+    matches,
+    'Saint Shamrock',
+    'English',
+    '',
+    {
+      'OP18-018': { occurrences: 1, confidence: 42 },
+      'OP18-119': { occurrences: 3, confidence: 94 },
+    },
+    { wrong: 99, right: 40 },
+  )
+  assert.equal(ranked[0].match.id, 'right')
+})
