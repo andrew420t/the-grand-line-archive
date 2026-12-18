@@ -319,7 +319,10 @@ export default function CardScanner({
             const ranked = rankCatalogueMatches(allMatches, parsed.name?.value, parsed.language?.value || recognitionLanguage, rememberedId, numberEvidence, visualScores)
             const best = ranked[0]
             setRankedAutoMatches(ranked)
-            setSelectedAutoMatchId(best.match.id)
+            // Never preselect an OCR-derived catalogue result. A wrong number
+            // can still resolve to a real but unrelated card; require the user
+            // to choose a candidate explicitly before its fields are applied.
+            setSelectedAutoMatchId('')
             setMatchConfirmationOpen(true)
             const winningReading = candidateByNumber.get(best.match.cardNumber)
             const recoveredAlternate = candidates[0]?.number !== best.match.cardNumber
@@ -846,9 +849,9 @@ export default function CardScanner({
                 </div>
               </>
             )}
-            {rankedAutoMatches.length > 1 && (
+            {rankedAutoMatches.length > 0 && (
               <div className="scanner-match-confirmation__options">
-                <strong>Matched printings · swipe to compare ({rankedAutoMatches.length})</strong>
+                <strong>Choose a possible match · swipe to compare ({rankedAutoMatches.length})</strong>
                 {sameNumberVariants > 1 && <p className="scanner-match-confirmation__intro">Several printings share this card number. The scanner cannot reliably identify the finish from OCR alone—compare the artwork and variant details before choosing.</p>}
                 <div className="scanner-match-confirmation__carousel" role="group" aria-label="Swipe through possible card printings">
                   {rankedAutoMatches.map(({ match, nameMatch, languageMatch }) => (
