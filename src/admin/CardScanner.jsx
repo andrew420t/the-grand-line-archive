@@ -29,6 +29,7 @@ export default function CardScanner({
   onScanModeChange,
   autoScanToken = 0,
   onBusyChange = () => {},
+  smartMode = false,
 }) {
   const [recognitionLanguage, setRecognitionLanguage] = useState('eng')
   const [internalScanMode, setInternalScanMode] = useState('full-card')
@@ -425,6 +426,9 @@ export default function CardScanner({
     if (selectedAutoMatch) {
       applyCatalogueMatch(selectedAutoMatch)
       setMatchConfirmationOpen(false)
+      if (smartMode) {
+        onContinue?.()
+      }
       let memoryMessage = ''
       if (frontPhoto?.file && !disableRecognitionMemory) {
         try {
@@ -450,7 +454,7 @@ export default function CardScanner({
   }
 
   return (
-    <section className="scanner-panel">
+    <section className={smartMode ? "scanner-panel scanner-panel--smart" : "scanner-panel"}>
       <div className="admin-section-heading">
         <div>
           <p className="eyebrow"><ScanLine size={14} /> CARD SCANNER · BROWSER OCR</p>
