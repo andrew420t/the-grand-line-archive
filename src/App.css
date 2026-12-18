@@ -7812,3 +7812,44 @@ h2 em {
   .live-card-camera__controls { gap: 10px; }
   .live-card-camera__buttons { display: grid; grid-template-columns: .7fr 1.3fr; }
 }
+
+
+/* Smart Scanner: keep the live camera as the primary workspace and use the
+   existing OCR engine only for its focused match-confirmation surface. */
+.scanner-panel--smart {
+  display: contents;
+}
+.scanner-panel--smart > :not(.scanner-match-confirmation__backdrop) {
+  display: none !important;
+}
+.scanner-panel--smart .scanner-match-confirmation__backdrop {
+  z-index: 80;
+}
+.scanner-panel--smart .scanner-match-confirmation {
+  width: min(760px, 100%);
+}
+.scanner-panel--smart .scanner-match-confirmation__comparison {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.scanner-panel--smart .scanner-match-confirmation__compare-item img,
+.scanner-panel--smart .scanner-match-confirmation__compare-image {
+  height: clamp(180px, 31vh, 300px);
+}
+.scanner-panel--smart .scanner-match-confirmation__carousel {
+  padding-bottom: 14px;
+}
+.scanner-panel--smart .scanner-match-confirmation__carousel .scanner-match-confirmation__option {
+  flex-basis: 142px;
+}
+@media (max-width: 560px) {
+  .scanner-panel--smart .scanner-match-confirmation__comparison {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scanner-panel--smart .scanner-match-confirmation__compare-item {
+    padding: 7px;
+  }
+  .scanner-panel--smart .scanner-match-confirmation__compare-item img,
+  .scanner-panel--smart .scanner-match-confirmation__compare-image {
+    height: 175px;
+  }
+}
