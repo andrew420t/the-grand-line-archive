@@ -132,35 +132,6 @@ export default function AdminDashboard({
   const [smartScannerBusy, setSmartScannerBusy] = useState(false)
   const [returnToSampleLibrary, setReturnToSampleLibrary] = useState(false)
 
-  const addLiveScanPhoto = (file) => {
-    if (!file || !String(file.type || '').startsWith('image/')) return
-    const previousPhotos = photosRef.current
-    // A live capture starts a new single-card scan. Remove the previous
-    // front and back photos together so an old card back cannot leak into
-    // the next card's OCR/catalogue result.
-    previousPhotos.forEach((photo) => {
-      if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl)
-    })
-    const photo = {
-      id: globalThis.crypto?.randomUUID?.() || `live-${Date.now()}`,
-      file,
-      previewUrl: URL.createObjectURL(file),
-      name: file.name || 'Live card scan',
-      role: 'front',
-      rotation: 0,
-      cropToCard: false,
-      numberCrop: false,
-      numberCropAspectRatio: null,
-    }
-    const nextPhotos = [photo]
-    photosRef.current = nextPhotos
-    setPhotos(nextPhotos)
-    setScanFields(blankScanFields())
-    setRawText('')
-    setScanMode('full-card')
-    setAutoScanToken((current) => current + 1)
-  }
-
   const addSmartScanPhoto = (file) => {
     if (!file || !String(file.type || '').startsWith('image/')) return
     smartPhotosRef.current.forEach((photo) => {
@@ -394,11 +365,11 @@ export default function AdminDashboard({
             autoScanToken={smartAutoScanToken}
             onBusyChange={setSmartScannerBusy}
             onContinue={() => {
-              setPhotos((current) => {
-                current.forEach((photo) => { if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl) })
-                return smartPhotos
+              photosRef.current.forEach((photo) => {
+                if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl)
               })
               photosRef.current = smartPhotos
+              setPhotos(smartPhotos)
               setScanFields(smartScanFields)
               setRawText(smartRawText)
               setScanMode(smartScanMode)
