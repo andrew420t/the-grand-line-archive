@@ -71,6 +71,7 @@ const adminSections = [
   { id: 'bulk-import', label: 'Bulk Import', icon: FileSpreadsheet },
   { id: 'bulk-lookup', label: 'Bulk Card Lookup', icon: Search },
   { id: 'scan-card', label: 'Scan Card', icon: ScanLine },
+  { id: 'smart-scanner', label: 'Smart Scanner', icon: Camera },
   { id: 'photography', label: 'Stock Photography', icon: Camera },
   { id: 'image-library', label: 'Image Library', icon: ImagePlus },
   { id: 'collections', label: 'Collections and Sets', icon: Layers },
@@ -121,6 +122,14 @@ export default function AdminDashboard({
   const [rawText, setRawText] = useState('')
   const [autoScanToken, setAutoScanToken] = useState(0)
   const [scannerBusy, setScannerBusy] = useState(false)
+  const [smartPhotos, setSmartPhotos] = useState([])
+  const smartPhotosRef = useRef(smartPhotos)
+  smartPhotosRef.current = smartPhotos
+  const [smartScanFields, setSmartScanFields] = useState(blankScanFields)
+  const [smartScanMode, setSmartScanMode] = useState('full-card')
+  const [smartRawText, setSmartRawText] = useState('')
+  const [smartAutoScanToken, setSmartAutoScanToken] = useState(0)
+  const [smartScannerBusy, setSmartScannerBusy] = useState(false)
   const [returnToSampleLibrary, setReturnToSampleLibrary] = useState(false)
 
   const addLiveScanPhoto = (file) => {
@@ -150,6 +159,30 @@ export default function AdminDashboard({
     setRawText('')
     setScanMode('full-card')
     setAutoScanToken((current) => current + 1)
+  }
+
+  const addSmartScanPhoto = (file) => {
+    if (!file || !String(file.type || '').startsWith('image/')) return
+    smartPhotosRef.current.forEach((photo) => {
+      if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl)
+    })
+    const photo = {
+      id: globalThis.crypto?.randomUUID?.() || `smart-live-${Date.now()}`,
+      file,
+      previewUrl: URL.createObjectURL(file),
+      name: file.name || 'Smart live card scan',
+      role: 'front',
+      rotation: 0,
+      cropToCard: false,
+      numberCrop: false,
+      numberCropAspectRatio: null,
+    }
+    smartPhotosRef.current = [photo]
+    setSmartPhotos([photo])
+    setSmartScanFields(blankScanFields())
+    setSmartRawText('')
+    setSmartScanMode('full-card')
+    setSmartAutoScanToken((current) => current + 1)
   }
 
   const addReferenceCardToStock = (referenceCard, { returnToLibrary = false } = {}) => {
@@ -340,9 +373,44 @@ export default function AdminDashboard({
         />
         <div className="admin-photo-workspace">
           <div className="admin-photo-workspace__heading"><p className="eyebrow">01 · CARD PHOTOGRAPH</p><h3>Scan live, take a photo, or upload.</h3></div>
-          <LiveCardCamera onCapture={addLiveScanPhoto} disabled={scannerBusy} />
           <PhotoStudio photos={photos} onPhotosChange={setPhotos} onNumberScannerRequested={() => setScanMode('number-only')} />
         </div>
+      </div>
+
+      <div className="admin-hidden-panel" hidden={activeSection !== 'smart-scanner'}>
+        <section className="admin-view">
+          <div className="admin-view-heading">
+            <div><p className="eyebrow">LIVE CAMERA · CATALOGUE MATCHING</p><h2>Smart card scanner.</h2><p>Point your camera at a card. The live guide helps frame it; capture a still to run the catalogue recognition workflow. Your original photo scanner remains separate.</p></div>
+          </div>
+          <LiveCardCamera onCapture={addSmartScanPhoto} disabled={smartScannerBusy} />
+          <CardScanner
+            photos={smartPhotos}
+            fields={smartScanFields}
+            setFields={setSmartScanFields}
+            rawText={smartRawText}
+            setRawText={setSmartRawText}
+            scanMode={smartScanMode}
+            onScanModeChange={setSmartScanMode}
+            autoScanToken={smartAutoScanToken}
+            onBusyChange={setSmartScannerBusy}
+            onContinue={() => {
+              setPhotos((current) => {
+                current.forEach((photo) => { if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl) })
+                return smartPhotos
+              })
+              photosRef.current = smartPhotos
+              setScanFields(smartScanFields)
+              setRawText(smartRawText)
+              setScanMode(smartScanMode)
+              setScanVersion((current) => current + 1)
+              setActiveSection('add-stock')
+            }}
+          />
+          <div className="admin-photo-workspace">
+            <div className="admin-photo-workspace__heading"><p className="eyebrow">SMART SCANNER · PHOTO REVIEW</p><h3>Captured card.</h3></div>
+            <PhotoStudio photos={smartPhotos} onPhotosChange={(next) => { smartPhotosRef.current = next; setSmartPhotos(next) }} onNumberScannerRequested={() => setSmartScanMode('number-only')} />
+          </div>
+        </section>
       </div>
 
       <div className="admin-hidden-panel" hidden={activeSection !== 'photography'}>
