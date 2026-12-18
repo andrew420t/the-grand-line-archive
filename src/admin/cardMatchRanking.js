@@ -28,22 +28,24 @@ export function rankCatalogueMatches(matches = [], detectedName = '', detectedLa
       remembered: match.id === rememberedId,
       numberEvidence: evidence,
       strongNumberEvidence: hasStrongNumberEvidence(evidence),
-      visualSimilarity: Number.isFinite(Number(visualEvidence[match.id])) ? Number(visualEvidence[match.id]) : null,
+      visualSimilarity: typeof visualEvidence[match.id] === 'number' && Number.isFinite(visualEvidence[match.id]) ? visualEvidence[match.id] : null,
     }
   }).sort((a, b) => {
     const strongNumberDifference = Number(b.strongNumberEvidence) - Number(a.strongNumberEvidence)
     if (strongNumberDifference) return strongNumberDifference
-    // A meaningful image-score gap can distinguish printings that share a card number.
-    if (a.visualSimilarity !== null && b.visualSimilarity !== null) {
-      const visualDifference = b.visualSimilarity - a.visualSimilarity
-      if (Math.abs(visualDifference) >= 4) return visualDifference
-    }
-    // Only compare strength metrics when both candidates have strong evidence.
+    // Printed-number evidence always wins over visual similarity, including when
+    // two different OCR numbers both pass the strong-evidence threshold.
     if (a.strongNumberEvidence && b.strongNumberEvidence) {
       const occurrenceDifference = (b.numberEvidence?.occurrences || 0) - (a.numberEvidence?.occurrences || 0)
       if (occurrenceDifference) return occurrenceDifference
       const confidenceDifference = (b.numberEvidence?.confidence || 0) - (a.numberEvidence?.confidence || 0)
       if (confidenceDifference) return confidenceDifference
+    }
+    // Visual similarity is only a printing-level tie-breaker for the same
+    // detected card number. It can never promote a different card number.
+    if (a.match.cardNumber === b.match.cardNumber && a.visualSimilarity !== null && b.visualSimilarity !== null) {
+      const visualDifference = b.visualSimilarity - a.visualSimilarity
+      if (Math.abs(visualDifference) >= 4) return visualDifference
     }
     return Number(b.exactNameMatch) - Number(a.exactNameMatch) ||
       Number(b.nameMatch) - Number(a.nameMatch) ||
