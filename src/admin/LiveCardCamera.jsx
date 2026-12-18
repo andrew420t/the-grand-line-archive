@@ -69,6 +69,9 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
   const [cameraError, setCameraError] = useState('')
   const [captureMessage, setCaptureMessage] = useState('')
   const [cameraLabel, setCameraLabel] = useState('Rear camera')
+  const [cameraZoom, setCameraZoom] = useState(1)
+  const [zoomRange, setZoomRange] = useState({ min: 1, max: 3, step: 0.1 })
+  const [hardwareZoomAvailable, setHardwareZoomAvailable] = useState(false)
   const videoRef = useRef(null)
   const stillPhotoInputRef = useRef(null)
   const previewRef = useRef(null)
@@ -110,6 +113,17 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
         streamRef.current = stream
         const track = stream.getVideoTracks()[0]
         const capabilities = track?.getCapabilities?.()
+        const zoomCapability = capabilities?.zoom
+        const settings = track?.getSettings?.() || {}
+        if (zoomCapability && Number.isFinite(zoomCapability.min) && Number.isFinite(zoomCapability.max)) {
+          setHardwareZoomAvailable(true)
+          setZoomRange({ min: zoomCapability.min, max: zoomCapability.max, step: zoomCapability.step || 0.1 })
+          setCameraZoom(settings.zoom || zoomCapability.min)
+        } else {
+          setHardwareZoomAvailable(false)
+          setZoomRange({ min: 1, max: 3, step: 0.1 })
+          setCameraZoom(1)
+        }
         if (capabilities?.focusMode?.includes?.('continuous')) {
           try { await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }) } catch { /* Device autofocus remains available. */ }
         }
@@ -119,7 +133,6 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
           await video.play()
         }
         if (!mounted) return
-        const settings = track?.getSettings?.() || {}
         setCameraLabel(settings.facingMode === 'user' ? 'Front camera' : 'Rear camera')
       } catch (error) {
         stream?.getTracks().forEach((track) => track.stop())
@@ -188,6 +201,19 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
     frameId = requestAnimationFrame(sample)
     return () => cancelAnimationFrame(frameId)
   }, [cameraActive, active])
+
+  const changeCameraZoom = async (value) => {
+    const nextZoom = Number(value)
+    setCameraZoom(nextZoom)
+    if (!hardwareZoomAvailable) return
+    const track = streamRef.current?.getVideoTracks?.()[0]
+    if (!track) return
+    try {
+      await track.applyConstraints({ advanced: [{ zoom: nextZoom }] })
+    } catch {
+      setCameraError('This device could not apply camera zoom. Try moving the card closer or use the iPhone camera option.')
+    }
+  }
 
   const captureNativeStillPhoto = async (event) => {
     const file = event.target.files?.[0]
@@ -325,8 +351,11 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
         </div>
         {!cameraActive ? (
           <div className="live-card-camera__entry-actions">
-            <button className="button button--gold" type="button" disabled={disabled || capturing} onClick={() => { setCameraError(''); stillPhotoInputRef.current?.click() }}>
-              <Camera size={16} /> Take still photo
+            <button className="button button--gold" type="button" disabled={disabled || capturing} onClick={() => { setCameraError(''); setCameraActive(true) }}>
+              <Camera size={16} /> Take still photo · zoom
+            </button>
+            <button className="button button--outline" type="button" disabled={disabled || capturing} onClick={() => { setCameraError(''); stillPhotoInputRef.current?.click() }}>
+              Use iPhone camera
             </button>
             <button className="button button--outline" type="button" disabled={disabled || capturing} onClick={() => { setCameraError(''); setCameraActive(true) }}>
               <ScanLine size={16} /> Use live camera instead
@@ -340,7 +369,7 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
       {cameraActive && (
         <div className="live-card-camera__workspace">
           <div className="live-card-camera__preview" ref={previewRef}>
-            <video ref={videoRef} autoPlay muted playsInline aria-label="Live card camera preview" />
+            <video ref={videoRef} autoPlay muted playsInline aria-label="Live card camera preview" style={{ transform: hardwareZoomAvailable ? undefined : `scale(${cameraZoom})` }} />
             <div className="live-card-camera__shade" />
             <div className={steady ? 'live-card-camera__guide is-steady' : 'live-card-camera__guide'} ref={guideRef}>
               <span>Place one card inside</span>
@@ -356,6 +385,11 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
             </div>
           </div>
           <div className="live-card-camera__controls">
+            <label className="live-card-camera__zoom">
+              <span><strong>Camera zoom</strong><output>{cameraZoom.toFixed(1)}×</output></span>
+              <input type="range" min={zoomRange.min} max={zoomRange.max} step={zoomRange.step} value={cameraZoom} disabled={capturing || disabled} onChange={(event) => changeCameraZoom(event.target.value)} aria-label="Camera zoom" />
+              <small>{hardwareZoomAvailable ? 'Using device camera zoom' : 'Using digital preview zoom'}</small>
+            </label>
             <label className="live-card-camera__auto">
               <input type="checkbox" checked={autoCapture} disabled={disabled || capturing} onChange={(event) => setAutoCapture(event.target.checked)} />
               <span><strong>Auto capture when image is steady</strong><small>This checks image stability, not card identity. Keep the card fully inside the guide and review every result.</small></span>
