@@ -21,6 +21,7 @@ function getGuideCrop(video, preview, guide) {
     frameWidth: f.width,
     frameHeight: f.height,
     hardwareZoom: true,
+    objectFit: 'cover',
   })
 }
 
