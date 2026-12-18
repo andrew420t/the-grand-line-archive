@@ -230,9 +230,11 @@ export default function CardScanner({
         // number sits beside foil artwork or rarity marks. Try several Tesseract
         // segmentation modes against the exact same isolated crop, retaining
         // every raw reading so the strict OP/EB parser can compare them.
-        const pageSegmentationModes = scanMode === 'number-only' ? [7, 8, 13, 6, 11, 12] : [6]
+        const pageSegmentationModes = scanMode === 'number-only' || smartMode
+          ? [7, 8, 13, 6, 11, 12]
+          : [6]
         for (const pageSegmentationMode of pageSegmentationModes) {
-          const ocrOptions = scanMode === 'number-only'
+          const ocrOptions = scanMode === 'number-only' || smartMode
             ? {
                 tessedit_char_whitelist: 'OPEB0123456789-',
                 tessedit_pageseg_mode: String(pageSegmentationMode),
@@ -501,6 +503,41 @@ export default function CardScanner({
           {error && <span className="form-error scanner-error" role="alert">{error}</span>}
         </div>
       </div>
+
+      {smartMode && (
+        <section className="scanner-smart-result" aria-live="polite" aria-labelledby="scanner-smart-result-title">
+          <div className="scanner-smart-result__heading">
+            <div>
+              <p className="eyebrow">SMART SCANNER · LIVE RESULT</p>
+              <h3 id="scanner-smart-result-title">
+                {scanning ? 'Reading your card…' : selectedAutoMatch ? 'Possible card match found' : autoMatchStatus ? 'Match needs review' : hasReview ? 'Scan details ready to review' : 'Ready to identify a card'}
+              </h3>
+              <p>
+                {scanning
+                  ? 'Reading the card number and checking the English and Japanese catalogue. Keep this screen open.'
+                  : selectedAutoMatch
+                    ? 'Compare the catalogue artwork, language, set and printing before confirming.'
+                    : autoMatchStatus || (rawText.trim() ? 'No confirmed catalogue match yet. Review the extracted text and search by card number below.' : 'Take a clear photograph with the complete card visible. Your recognition results and any problems will appear here.')}
+              </p>
+            </div>
+            {frontPhoto?.previewUrl && <img src={frontPhoto.previewUrl} alt="Most recently captured card for identification" />}
+          </div>
+          {numberCandidates.length > 0 && (
+            <div className="scanner-smart-result__number">
+              <span>Best OP/EB number reading</span>
+              <strong>{numberCandidates[0].number}</strong>
+              <small>{numberCandidates[0].occurrences} OCR readings · {Math.round(numberCandidates[0].confidence)}% average OCR confidence</small>
+            </div>
+          )}
+          {!scanning && !selectedAutoMatch && !autoMatches.length && (
+            <p className="scanner-smart-result__recovery">
+              {numberCandidates.length
+                ? 'A card number was read, but it did not produce a verified catalogue match. Check the number and use the manual card-number search.'
+                : 'No reliable OP/EB card number was read yet. Try a sharper, glare-free image with the bottom card number visible, or enter the number manually.'}
+            </p>
+          )}
+        </section>
+      )}
 
       {scanMode === 'number-only' ? (
         <section className="scanner-manual-crop" aria-labelledby="scanner-number-viewfinder-title">

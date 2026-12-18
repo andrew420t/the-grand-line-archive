@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, CheckCircle2, FlipHorizontal, ScanLine, X } from 'lucide-react'
 import { calculateCameraFrameCrop } from './photoCapture'
 
-function getGuideCrop(video, preview, guide) {
-  if (!video?.videoWidth || !video?.videoHeight || !preview || !guide) return null
+function getGuideCrop(video, preview, guide, sourceWidth = video?.videoWidth, sourceHeight = video?.videoHeight) {
+  if (!sourceWidth || !sourceHeight || !preview || !guide) return null
   const p = preview.getBoundingClientRect()
   const f = guide.getBoundingClientRect()
   const v = video.getBoundingClientRect()
   return calculateCameraFrameCrop({
-    sourceWidth: video.videoWidth,
-    sourceHeight: video.videoHeight,
+    sourceWidth,
+    sourceHeight,
     previewWidth: p.width,
     previewHeight: p.height,
     videoLeft: v.left - p.left,
@@ -205,22 +205,60 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
       }
       const crop = getGuideCrop(video, previewRef.current, guideRef.current)
       if (!crop) throw new Error('Keep the full card inside the gold guide and try again.')
-      const maxHeight = 2400
-      const scale = Math.min(1, maxHeight / crop.height)
+
+      // Prefer a still exposure from the active rear-camera track. The live
+      // preview remains in-page; this avoids using a low-resolution video frame
+      // as the recognition source on browsers that support ImageCapture.
+      let source = video
+      let sourceWidth = video.videoWidth
+      let sourceHeight = video.videoHeight
+      let stillBitmap = null
+      let captureMethod = 'live frame'
+      const track = streamRef.current?.getVideoTracks?.()[0]
+      if (typeof ImageCapture !== 'undefined' && track) {
+        try {
+          const stillBlob = await new ImageCapture(track).takePhoto()
+          stillBitmap = await createImageBitmap(stillBlob)
+          source = stillBitmap
+          sourceWidth = stillBitmap.width
+          sourceHeight = stillBitmap.height
+          captureMethod = 'high-resolution still'
+        } catch {
+          // Some Safari/device combinations expose ImageCapture but reject
+          // takePhoto; keep the scanner usable with the live-frame fallback.
+        }
+      }
+
+      // Still photos can have a different aspect ratio and field of view
+      // from the live video stream. Recalculate the guide crop against the
+      // still's own dimensions instead of scaling video coordinates blindly.
+      const sourceCrop = stillBitmap
+        ? getGuideCrop(video, previewRef.current, guideRef.current, sourceWidth, sourceHeight)
+        : crop
+      if (!sourceCrop) {
+        stillBitmap?.close?.()
+        throw new Error('The camera still could not be aligned to the card guide. Please try again.')
+      }
+      const maxHeight = 3000
+      const scale = Math.min(1, maxHeight / sourceCrop.height)
       const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(crop.width * scale))
-      canvas.height = Math.max(1, Math.round(crop.height * scale))
+      canvas.width = Math.max(1, Math.round(sourceCrop.width * scale))
+      canvas.height = Math.max(1, Math.round(sourceCrop.height * scale))
       const context = canvas.getContext('2d')
-      if (!context) throw new Error('Image capture is unavailable in this browser.')
-      context.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height)
+      if (!context) {
+        stillBitmap?.close?.()
+        throw new Error('Image capture is unavailable in this browser.')
+      }
+      context.drawImage(source, sourceCrop.x, sourceCrop.y, sourceCrop.width, sourceCrop.height, 0, 0, canvas.width, canvas.height)
+      stillBitmap?.close?.()
       const blob = await new Promise((resolve, reject) => canvas.toBlob(
         (value) => value ? resolve(value) : reject(new Error('The card image could not be created.')),
         'image/jpeg',
-        0.96,
+        0.97,
       ))
       const file = new File([blob], `live-card-${Date.now()}.jpg`, { type: 'image/jpeg' })
       await onCapture?.(file)
-      setCaptureMessage(`Captured card · ${canvas.width} × ${canvas.height}px · OCR starting`)
+      setCaptureMessage(`Captured card · ${captureMethod} · ${canvas.width} × ${canvas.height}px · OCR starting`)
       setSteady(false)
     } catch (error) {
       setCameraError(error?.message || 'The card could not be captured.')
@@ -271,13 +309,13 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
             <div className="live-card-camera__camera-label">{cameraLabel}</div>
             <div className={steady ? 'live-card-camera__status is-ready' : 'live-card-camera__status'}>
               {steady ? <CheckCircle2 size={14} /> : <span className="live-card-camera__status-dot" />}
-              {steady ? 'Frame steady' : 'Align card and hold still'}
+              {steady ? 'Image steady · check card framing' : 'Align card and hold still'}
             </div>
           </div>
           <div className="live-card-camera__controls">
             <label className="live-card-camera__auto">
               <input type="checkbox" checked={autoCapture} disabled={disabled || capturing} onChange={(event) => setAutoCapture(event.target.checked)} />
-              <span><strong>Auto capture</strong><small>Capture one card when the image is steady. Turn on again for the next card.</small></span>
+              <span><strong>Auto capture when image is steady</strong><small>This checks image stability, not card identity. Keep the card fully inside the guide and review every result.</small></span>
             </label>
             <div className="live-card-camera__buttons">
               <button className="button button--outline" type="button" disabled={capturing || disabled} onClick={() => setFacingMode((current) => current === 'environment' ? 'user' : 'environment')}>
