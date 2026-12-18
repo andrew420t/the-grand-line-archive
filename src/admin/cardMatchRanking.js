@@ -43,7 +43,8 @@ export function rankCatalogueMatches(matches = [], detectedName = '', detectedLa
     }
     // Visual similarity is only a printing-level tie-breaker for the same
     // detected card number. It can never promote a different card number.
-    if (a.match.cardNumber === b.match.cardNumber && a.visualSimilarity !== null && b.visualSimilarity !== null) {
+    const sameLanguage = languageFamily(a.match.languageCode || a.match.language) === languageFamily(b.match.languageCode || b.match.language)
+    if (a.match.cardNumber === b.match.cardNumber && sameLanguage && a.visualSimilarity !== null && b.visualSimilarity !== null) {
       const visualDifference = b.visualSimilarity - a.visualSimilarity
       if (Math.abs(visualDifference) >= 4) return visualDifference
     }
