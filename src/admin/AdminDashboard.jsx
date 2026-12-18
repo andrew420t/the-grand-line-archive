@@ -365,13 +365,13 @@ export default function AdminDashboard({
             onScanModeChange={setSmartScanMode}
             autoScanToken={smartAutoScanToken}
             onBusyChange={setSmartScannerBusy}
-            onContinue={() => {
+            onContinue={(confirmedFields) => {
               photosRef.current.forEach((photo) => {
                 if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl)
               })
               photosRef.current = smartPhotos
               setPhotos(smartPhotos)
-              setScanFields(smartScanFields)
+              setScanFields(confirmedFields || smartScanFields)
               setRawText(smartRawText)
               setScanMode(smartScanMode)
               setScanVersion((current) => current + 1)
