@@ -169,6 +169,10 @@ export default function LiveCardCamera({ onCapture, disabled = false }) {
           if (autoCaptureRef.current && ready && !busyRef.current && timestamp - lastAutoCaptureAt > 3500) {
             lastAutoCaptureAt = timestamp
             stableFrames = 0
+            // One auto-capture per opt-in. The user re-arms it after reviewing
+            // this card, so a steady frame cannot overwrite a scan unexpectedly.
+            autoCaptureRef.current = false
+            setAutoCapture(false)
             captureRef.current?.()
           }
           previousPixels = current.pixels
@@ -273,7 +277,7 @@ export default function LiveCardCamera({ onCapture, disabled = false }) {
           <div className="live-card-camera__controls">
             <label className="live-card-camera__auto">
               <input type="checkbox" checked={autoCapture} disabled={disabled || capturing} onChange={(event) => setAutoCapture(event.target.checked)} />
-              <span><strong>Auto capture</strong><small>Capture when the image is steady and detailed.</small></span>
+              <span><strong>Auto capture</strong><small>Capture one card when the image is steady. Turn on again for the next card.</small></span>
             </label>
             <div className="live-card-camera__buttons">
               <button className="button button--outline" type="button" disabled={capturing || disabled} onClick={() => setFacingMode((current) => current === 'environment' ? 'user' : 'environment')}>
