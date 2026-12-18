@@ -44,5 +44,5 @@ test('invalid image data is rejected safely', () => {
 test('a featureless image does not claim a strong structured match', () => {
   const white = buildCardVisualDescriptor(imageData(48, 68, () => [255, 255, 255]))
   assert.equal(white.hasStructure, false)
-  assert.equal(scoreCardVisualDescriptors(white, white), 100)
+  assert.equal(scoreCardVisualDescriptors(white, white), null)
 })
