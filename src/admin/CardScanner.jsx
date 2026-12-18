@@ -8,6 +8,7 @@ import CatalogueReferenceImage from './CatalogueReferenceImage'
 import { findRememberedCardImage, findSharedRememberedCardImage, rememberVerifiedCardImage } from './cardRecognitionMemory'
 import { calculateViewfinderCrop, prepareCardNumberRegions, prepareManualCardCropFile } from './cardNumberRegion'
 import { extractCardNumberCandidates, extractOpEbCardNumberCandidates } from './cardNumberCandidates'
+import { scoreCatalogueMatchesByVisualSimilarity } from './cardVisualSimilarity'
 
 const confidenceLabel = (field) => {
   if (!field.value) return 'Not detected'
@@ -26,6 +27,8 @@ export default function CardScanner({
   disableRecognitionMemory = false,
   scanMode: controlledScanMode,
   onScanModeChange,
+  autoScanToken = 0,
+  onBusyChange = () => {},
 }) {
   const [recognitionLanguage, setRecognitionLanguage] = useState('eng')
   const [internalScanMode, setInternalScanMode] = useState('full-card')
@@ -44,6 +47,7 @@ export default function CardScanner({
   const [matchConfirmationOpen, setMatchConfirmationOpen] = useState(false)
   const [selectedAutoMatchId, setSelectedAutoMatchId] = useState('')
   const [rankedAutoMatches, setRankedAutoMatches] = useState([])
+  const [visualEvidence, setVisualEvidence] = useState({})
   const [catalogueLoading, setCatalogueLoading] = useState(false)
   const [catalogueError, setCatalogueError] = useState('')
   const [manualCardNumber, setManualCardNumber] = useState('')
@@ -144,6 +148,7 @@ export default function CardScanner({
   }
 
   const scanCard = async () => {
+    if (scanning) return
     if (!frontPhoto) {
       setError('Add a card-front photograph in the photo panel before scanning.')
       return
@@ -158,6 +163,7 @@ export default function CardScanner({
     let rememberedImage = null
     let sharedRememberedImage = null
     setScanning(true)
+    onBusyChange(true)
     setError('')
     setStatus('Loading the free browser OCR engine…')
     setProgress(0)
@@ -166,6 +172,7 @@ export default function CardScanner({
     setCatalogueMatches([])
     setAutoMatches([])
     setRankedAutoMatches([])
+    setVisualEvidence({})
     setSelectedAutoMatchId('')
     setMatchConfirmationOpen(false)
     setAutoMatchStatus('')
@@ -302,7 +309,10 @@ export default function CardScanner({
             const rememberedMatch = chooseRememberedImageMatch(rememberedImage, sharedRememberedImage, topResolvedNumber)
             const rememberedId = rememberedMatch?.image.printingId || ''
             const numberEvidence = Object.fromEntries(candidates.map((candidate) => [candidate.number, { occurrences: candidate.occurrences, confidence: candidate.confidence, sources: candidate.sources }]))
-            const ranked = rankCatalogueMatches(allMatches, parsed.name?.value, parsed.language?.value || recognitionLanguage, rememberedId, numberEvidence)
+            setStatus('Comparing the photographed card with exact catalogue artwork where available…')
+            const visualScores = await scoreCatalogueMatchesByVisualSimilarity(frontPhoto.file, allMatches, { limit: 12, timeoutMs: 1800 })
+            setVisualEvidence(visualScores)
+            const ranked = rankCatalogueMatches(allMatches, parsed.name?.value, parsed.language?.value || recognitionLanguage, rememberedId, numberEvidence, visualScores)
             const best = ranked[0]
             setRankedAutoMatches(ranked)
             setSelectedAutoMatchId(best.match.id)
@@ -348,8 +358,18 @@ export default function CardScanner({
         }
       }
       setScanning(false)
+      onBusyChange(false)
     }
   }
+
+  const autoScanRunner = useRef(null)
+  autoScanRunner.current = scanCard
+  const lastAutoScanToken = useRef(0)
+  useEffect(() => {
+    if (!autoScanToken || autoScanToken === lastAutoScanToken.current) return
+    lastAutoScanToken.current = autoScanToken
+    autoScanRunner.current?.()
+  }, [autoScanToken])
 
   const lookupCatalogue = async () => {
     const cardNumber = fields.card_number?.value
@@ -756,11 +776,11 @@ export default function CardScanner({
               <>
                 <div className="scanner-match-confirmation__comparison">
                   <div className="scanner-match-confirmation__compare-item">
-                    <span>YOUR CARD PHOTO</span>
+                    <span>YOUR PICTURE</span>
                     {frontPhoto?.previewUrl ? <img src={frontPhoto.previewUrl} alt="Your photographed card for comparison" /> : <div className="scanner-match-confirmation__compare-empty">No card photo</div>}
                   </div>
                   <div className="scanner-match-confirmation__compare-item">
-                    <span>CATALOGUE REFERENCE</span>
+                    <span>POSSIBLE MATCH</span>
                     <CatalogueReferenceImage match={selectedAutoMatch} className="scanner-match-confirmation__compare-image" />
                   </div>
                 </div>
@@ -771,19 +791,20 @@ export default function CardScanner({
                     {selectedAutoMatch.setName && <span>{selectedAutoMatch.setName}</span>}
                     <span>{selectedAutoMatch.rarity || 'Rarity unknown'} · {selectedAutoMatch.variantLabel || selectedAutoMatch.variant || 'Base version'}</span>
                     <small>{rankedAutoMatches.find((item) => item.match.id === selectedAutoMatch.id)?.nameMatch ? 'Name agrees with OCR' : 'Name differs from OCR'} · {rankedAutoMatches.find((item) => item.match.id === selectedAutoMatch.id)?.languageMatch ? 'Language agrees' : 'Language needs checking'}</small>
+                    {visualEvidence[selectedAutoMatch.id] !== undefined && <small>Visual similarity score: {visualEvidence[selectedAutoMatch.id]}/100 · supporting evidence only</small>}
                   </div>
                 </div>
               </>
             )}
             {rankedAutoMatches.length > 1 && (
               <div className="scanner-match-confirmation__options">
-                <strong>Select the card you believe is correct ({rankedAutoMatches.length} catalogue printings)</strong>
+                <strong>Matched printings · swipe to compare ({rankedAutoMatches.length})</strong>
                 {sameNumberVariants > 1 && <p className="scanner-match-confirmation__intro">Several printings share this card number. The scanner cannot reliably identify the finish from OCR alone—compare the artwork and variant details before choosing.</p>}
-                <div className="scanner-match-confirmation__list">
+                <div className="scanner-match-confirmation__carousel" role="group" aria-label="Swipe through possible card printings">
                   {rankedAutoMatches.map(({ match, nameMatch, languageMatch }) => (
                     <button className={selectedAutoMatchId === match.id ? 'scanner-match-confirmation__option scanner-match-confirmation__option--selected' : 'scanner-match-confirmation__option'} type="button" key={match.id} onClick={() => setSelectedAutoMatchId(match.id)}>
                       <CatalogueReferenceImage match={match} className="scanner-match-confirmation__thumb" />
-                      <span><b>{match.name || 'Unknown card'}</b><small>{match.cardNumber} · {match.language} · {match.setCode || 'Set not listed'}</small>{match.setName && <small>{match.setName}</small>}<small>{match.rarity || 'Rarity unknown'} · {match.variantLabel || match.variant || 'Base version'}</small><small>{nameMatch ? 'Name match' : 'Name differs'} · {languageMatch ? 'Language match' : 'Language differs'}</small><small>{rankedAutoMatches.find((item) => item.match.id === match.id)?.numberEvidence ? `OCR number: ${rankedAutoMatches.find((item) => item.match.id === match.id).numberEvidence.occurrences} reading(s), ${rankedAutoMatches.find((item) => item.match.id === match.id).numberEvidence.confidence}% average confidence` : 'Number reading not independently corroborated'}</small></span>
+                      <span><b>{match.name || 'Unknown card'}</b><small>{match.cardNumber} · {match.language} · {match.setCode || 'Set not listed'}</small>{match.setName && <small>{match.setName}</small>}<small>{match.rarity || 'Rarity unknown'} · {match.variantLabel || match.variant || 'Base version'}</small><small>{nameMatch ? 'Name match' : 'Name differs'} · {languageMatch ? 'Language match' : 'Language differs'}</small>{visualEvidence[match.id] !== undefined && <small>Visual similarity · {visualEvidence[match.id]}/100</small>}</span>
                     </button>
                   ))}
                 </div>
