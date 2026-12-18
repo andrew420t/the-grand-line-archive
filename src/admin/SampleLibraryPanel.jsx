@@ -6,6 +6,7 @@ import './SampleLibraryPanel.css'
 
 const ALL_FILTERS = {
   query: '',
+  cardNumberSuffix: '',
   set: 'all',
   color: 'all',
   rarity: 'all',
@@ -35,6 +36,7 @@ export default function SampleLibraryPanel({ onUsePrinting }) {
         offset,
         limit: 60,
         query: filters.query,
+        cardNumberSuffix: filters.cardNumberSuffix,
         set: filters.set,
         color: filters.color,
         rarity: filters.rarity,
@@ -98,6 +100,21 @@ export default function SampleLibraryPanel({ onUsePrinting }) {
             <Search size={16} />
             <input value={filters.query} onChange={(event) => changeFilter('query', event.target.value)} placeholder="e.g. OP15-001 / Monkey D. Luffy" />
           </div>
+        </div>
+        <div className="sample-library__number-search form-field">
+          <span>Quick card number · last three digits</span>
+          <div className="sample-library__search-input">
+            <Search size={16} />
+            <input
+              inputMode="numeric"
+              maxLength={3}
+              value={filters.cardNumberSuffix}
+              onChange={(event) => changeFilter('cardNumberSuffix', event.target.value.replace(/\\D/g, '').slice(0, 3))}
+              placeholder={filters.set === 'all' ? 'Select a set, then enter 001' : `${filters.set} · e.g. 001`}
+              aria-label="Last three digits of card number"
+            />
+          </div>
+          <small>Choose an OP or EB set below, then enter only the three digits after the dash.</small>
         </div>
         <div className="sample-library__filter-grid">
           {filterSelect('Set', 'set', options.sets, 'All sets')}

@@ -196,3 +196,20 @@ test('EB-05 reprints retain EB-05 release set and original card-number set indep
   assert.deepEqual(filterCatalogueImageEntries([reprint], { set: 'EB-05', cardNumberSet: 'EB-03' }).map((entry) => entry.id), [reprint.id])
   assert.deepEqual(filterCatalogueImageEntries([reprint], { set: 'EB-03' }), [])
 })
+
+
+test('quick card-number suffix narrows within the selected set and intersects with other filters', () => {
+  const records = [
+    { id: 'op15-001', cardNumber: 'OP15-001', languageCode: 'en', setCode: 'OP-15', rarity: 'L' },
+    { id: 'op15-101', cardNumber: 'OP15-101', languageCode: 'en', setCode: 'OP-15', rarity: 'UC' },
+    { id: 'op14-001', cardNumber: 'OP14-001', languageCode: 'en', setCode: 'OP-14', rarity: 'L' },
+    { id: 'eb05-001', cardNumber: 'EB05-001', languageCode: 'en', setCode: 'EB-05', rarity: 'R' },
+    { id: 'reprint-op15-001', cardNumber: 'OP15-001', languageCode: 'jp', setCode: 'PRB-02', rarity: 'L' },
+  ]
+  assert.deepEqual(filterCatalogueImageEntries(records, { set: 'OP-15', cardNumberSuffix: '001' }).map((x) => x.id), ['op15-001'])
+  assert.deepEqual(filterCatalogueImageEntries(records, { set: 'EB-05', cardNumberSuffix: '001' }).map((x) => x.id), ['eb05-001'])
+  assert.deepEqual(filterCatalogueImageEntries(records, { set: 'OP-15', cardNumberSuffix: '101', rarity: 'UC' }).map((x) => x.id), ['op15-101'])
+  assert.deepEqual(filterCatalogueImageEntries(records, { set: 'OP-15', cardNumberSuffix: '001', language: 'jp' }), [])
+  assert.deepEqual(filterCatalogueImageEntries(records, { cardNumberSuffix: '001' }).map((x) => x.id), ['eb05-001', 'op14-001', 'op15-001', 'reprint-op15-001'])
+  assert.deepEqual(filterCatalogueImageEntries(records, { set: 'OP-15', cardNumberSuffix: '01' }), [])
+})

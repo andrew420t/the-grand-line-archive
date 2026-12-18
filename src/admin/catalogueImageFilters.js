@@ -24,6 +24,7 @@ export function filterCatalogueImageEntries(entries = [], filters = {}) {
   const {
     query = '',
     cardNumber = '',
+    cardNumberSuffix = '',
     sortBy = 'card-number-asc',
     language = 'all',
     set = 'all',
@@ -36,10 +37,13 @@ export function filterCatalogueImageEntries(entries = [], filters = {}) {
   } = filters
   const normalizedQuery = normalizeText(query)
   const normalizedCardNumber = normalizeCardNumber(cardNumber)
+  const normalizedCardNumberSuffix = String(cardNumberSuffix || '').replace(/\D/g, '').slice(0, 3)
   const filtered = entries.filter((entry) => {
     // A dedicated card-number field is an exact identifier lookup. Do not let
     // a partial or similar number leak unrelated printings into the result.
     if (normalizedCardNumber && normalizeCardNumber(entry.cardNumber) !== normalizedCardNumber) return false
+    const cardNumberSuffixMatch = String(entry.cardNumber || '').trim().match(/-(\d{3})$/)
+    if (normalizedCardNumberSuffix && cardNumberSuffixMatch?.[1] !== normalizedCardNumberSuffix) return false
     if (language !== 'all' && entry.languageCode !== language) return false
     if (set !== 'all' && entry.setCode !== set && !(entry.setCodes || []).includes(set)) return false
     if (cardNumberSet !== 'all' && (entry.cardNumberSet || getCardNumberSetCode(entry.cardNumber)) !== cardNumberSet) return false

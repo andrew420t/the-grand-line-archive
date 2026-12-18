@@ -18,6 +18,7 @@
 }
 .sample-library__search-input svg { color: var(--gold); flex: 0 0 auto; }
 .sample-library__search-input input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--cream); }
+.sample-library__number-search small { color: var(--muted); font-size: .75rem; line-height: 1.4; }
 .sample-library__filter-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
