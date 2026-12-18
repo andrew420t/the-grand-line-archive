@@ -155,3 +155,27 @@ test('keeps the live camera path on desktop devices', () => {
   assert.equal(prefersNativeStillCameraCapture({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', platform: 'Win32', maxTouchPoints: 1 }), false)
   assert.equal(prefersNativeStillCameraCapture({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)', platform: 'MacIntel', maxTouchPoints: 0 }), false)
 })
+
+
+test('cover-fit live camera crop accounts for the video image being clipped to the preview', () => {
+  const crop = calculateCameraFrameCrop({
+    sourceWidth: 1920,
+    sourceHeight: 1080,
+    previewWidth: 300,
+    previewHeight: 420,
+    videoLeft: 0,
+    videoTop: 0,
+    videoWidth: 300,
+    videoHeight: 420,
+    frameLeft: 25,
+    frameTop: 35,
+    frameWidth: 250,
+    frameHeight: 350,
+    hardwareZoom: true,
+    objectFit: 'cover',
+  })
+  assert.ok(crop)
+  assert.ok(crop.x > 0)
+  assert.ok(crop.width < 1920)
+  assert.ok(crop.height < 1080)
+})
