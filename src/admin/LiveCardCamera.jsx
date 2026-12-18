@@ -24,9 +24,9 @@ function getGuideCrop(video, preview, guide) {
   })
 }
 
-function measureFrame(canvas, context, video) {
+function measureFrame(canvas, context, video, preview, guide) {
   if (!video?.videoWidth || !video?.videoHeight) return null
-  const crop = getGuideCrop(video, canvas, canvas.__guide)
+  const crop = getGuideCrop(video, preview, guide)
   if (!crop) return null
   context.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height)
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
@@ -148,7 +148,6 @@ export default function LiveCardCamera({ onCapture, disabled = false }) {
     canvas.height = 66
     const context = canvas.getContext('2d', { willReadFrequently: true })
     if (!context) return undefined
-    canvas.__guide = guideRef.current
     let frameId = 0
     let lastSampleAt = 0
     let previousPixels = null
@@ -158,8 +157,7 @@ export default function LiveCardCamera({ onCapture, disabled = false }) {
     const sample = (timestamp) => {
       if (timestamp - lastSampleAt >= 220 && videoRef.current?.readyState >= 2) {
         lastSampleAt = timestamp
-        canvas.__guide = guideRef.current
-        const current = measureFrame(canvas, context, videoRef.current)
+        const current = measureFrame(canvas, context, videoRef.current, previewRef.current, guideRef.current)
         if (current) {
           const motion = averageMotion(current.pixels, previousPixels)
           const hasDetail = current.texture > 7
