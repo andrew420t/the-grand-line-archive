@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, CheckCircle2, FlipHorizontal, ScanLine, X } from 'lucide-react'
 import { calculateCameraFrameCrop } from './photoCapture'
 
-function getGuideCrop(video, preview, guide) {
-  if (!video?.videoWidth || !video?.videoHeight || !preview || !guide) return null
+function getGuideCrop(video, preview, guide, sourceWidth = video?.videoWidth, sourceHeight = video?.videoHeight) {
+  if (!sourceWidth || !sourceHeight || !preview || !guide) return null
   const p = preview.getBoundingClientRect()
   const f = guide.getBoundingClientRect()
   const v = video.getBoundingClientRect()
   return calculateCameraFrameCrop({
-    sourceWidth: video.videoWidth,
-    sourceHeight: video.videoHeight,
+    sourceWidth,
+    sourceHeight,
     previewWidth: p.width,
     previewHeight: p.height,
     videoLeft: v.left - p.left,
@@ -229,13 +229,15 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
         }
       }
 
-      const scaleX = sourceWidth / video.videoWidth
-      const scaleY = sourceHeight / video.videoHeight
-      const sourceCrop = {
-        x: crop.x * scaleX,
-        y: crop.y * scaleY,
-        width: crop.width * scaleX,
-        height: crop.height * scaleY,
+      // Still photos can have a different aspect ratio and field of view
+      // from the live video stream. Recalculate the guide crop against the
+      // still's own dimensions instead of scaling video coordinates blindly.
+      const sourceCrop = stillBitmap
+        ? getGuideCrop(video, previewRef.current, guideRef.current, sourceWidth, sourceHeight)
+        : crop
+      if (!sourceCrop) {
+        stillBitmap?.close?.()
+        throw new Error('The camera still could not be aligned to the card guide. Please try again.')
       }
       const maxHeight = 3000
       const scale = Math.min(1, maxHeight / sourceCrop.height)
