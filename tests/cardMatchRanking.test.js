@@ -282,3 +282,12 @@ test('visual evidence cannot reorder distinct card numbers with different strong
   }, { wrong: 100, right: 10 })
   assert.equal(ranked[0].match.id, 'right')
 })
+
+
+test('visual similarity cannot outrank a language match for the same card number', () => {
+  const ranked = rankCatalogueMatches([
+    { id: 'japanese', cardNumber: 'OP18-119', language: 'Japanese', languageCode: 'jp', name: 'Saint Shamrock' },
+    { id: 'english', cardNumber: 'OP18-119', language: 'English', languageCode: 'en', name: 'Saint Shamrock' },
+  ], 'Saint Shamrock', 'English', '', {}, { japanese: 100, english: 45 })
+  assert.equal(ranked[0].match.id, 'english')
+})
