@@ -230,9 +230,11 @@ export default function CardScanner({
         // number sits beside foil artwork or rarity marks. Try several Tesseract
         // segmentation modes against the exact same isolated crop, retaining
         // every raw reading so the strict OP/EB parser can compare them.
-        const pageSegmentationModes = scanMode === 'number-only' ? [7, 8, 13, 6, 11, 12] : [6]
+        const pageSegmentationModes = scanMode === 'number-only' || smartMode
+          ? [7, 8, 13, 6, 11, 12]
+          : [6]
         for (const pageSegmentationMode of pageSegmentationModes) {
-          const ocrOptions = scanMode === 'number-only'
+          const ocrOptions = scanMode === 'number-only' || smartMode
             ? {
                 tessedit_char_whitelist: 'OPEB0123456789-',
                 tessedit_pageseg_mode: String(pageSegmentationMode),
