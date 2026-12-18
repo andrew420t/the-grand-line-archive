@@ -52,6 +52,68 @@ The steady-frame signal currently measures motion and image detail inside the gu
 
 These are explicit next stages, not capabilities that should be described as complete.
 
+## Preferred live-recognition provider candidate: TCGGraph
+
+Research checked 2026-12-18. This is the strongest fit found so far for the live, Collectr-style scanner and should be treated as a provider candidate, not an approved purchase or active integration.
+
+### Why it matches the target workflow
+
+TCGGraph publishes a One Piece-specific recognition product:
+- It reports 8,124 matchable One Piece printings across six languages: English, French, Japanese, Traditional Chinese, Simplified Chinese and Korean.
+- It documents a persistent WebSocket at `wss://api.tcggraph.com/v1/scan` for live camera frames, plus a single-photo HTTPS endpoint. The same match response shape is used for both.
+- It returns a detected card box and (when available) four corners, so the camera can show the detected outline.
+- It returns confidence, card identity, set, collector number, language and candidate alternatives.
+- It returns explicit `printingResolved` and `finishResolved` flags. This is important: the finish is not guessed when multiple finishes exist, and shared-artwork candidates are exposed for manual confirmation.
+- The response includes Cardmarket EUR and TCGplayer USD prices where available, with pricing on the match rather than a second request.
+- An unresolved frame has a reason/candidates count and is not billed. The published live socket figures are a 500 ms median and 2.0 s p95 server-side on matched frames (provider-reported).
+
+This directly addresses the Saint Shamrock/Kaido issue from the recording: the service can return alternatives when the first match is not settled, and the UI must let the user choose the correct local catalogue printing instead of silently accepting the top candidate.
+
+### Published scan costs
+
+- Pay-as-you-go: `$0.012 per matched card`, no monthly plan or minimum. Unmatched frames are not billed.
+- Recognition Starter: `$29/month` for 6,000 matched cards; published overage `$0.008 per scan`.
+- Recognition Growth: `$89/month` for 25,000 matched cards.
+- Recognition Scale: `$249/month` for 100,000 matched cards.
+- Scan recognition is metered separately from data API credits. The recognition response itself already includes prices. A separate data plan appears unnecessary for this scanner-only response path, but confirm this with the provider before signing up.
+- The general API terms allow returned data to be displayed inside a paid product, but raw-dataset redistribution requires a separate licence.
+
+For a small first trial, pay-as-you-go is cheaper and avoids a recurring commitment. At 100 matched scans it would be $1.20 before tax; 1,000 matches would be $12. This calculation is based only on the published per-match rate, not an account quote.
+
+### Security and privacy gates
+
+- The provider's documented safe flow is to keep the API key server-side, request a short-lived single-use socket ticket, then connect the browser to the WebSocket using that ticket. Never embed the permanent API key in React or Vite client bundles.
+- The feature therefore needs an authenticated same-origin server route to mint tickets, protected by the Archive's actual admin authorization. The route must reject unauthenticated/non-admin users, apply rate limits, and never proxy a permanent API key back to the browser.
+- The provider privacy policy describes 30-day API request logs, but the public policy reviewed here does **not explicitly say whether uploaded card photographs or live camera frames are stored, retained, or used to train recognition models**. Before any user photo is transmitted, obtain a written answer from the provider and confirm the owner is comfortable with that processing.
+- No account, plan, API key, billing method, image upload or live request has been created or sent.
+
+### Integration rules if approved
+
+1. Keep local Tesseract OCR and catalogue matching as a fallback and independent cross-check.
+2. Require the provider result's card number, set and language to agree with our own catalogue before using it to fill inventory fields.
+3. If `printingResolved` is false, show the provider's alternatives plus our own catalogue candidates; require the user to select one.
+4. If `finishResolved` is false, display a finish choice and do not attach one price to an unresolved finish.
+5. Do not let a provider price replace local inventory asking prices. Show market source, source currency and updated timestamp separately.
+6. Keep Cardmarket EUR and TCGplayer USD as separate source values. Any GBP equivalent must disclose the FX source/date and remain an estimate.
+7. Count a card in the session total only after the user confirms the exact local catalogue printing and the selected price source is present.
+8. Do not feed unmatched or unconfirmed scans into provider feedback/training.
+
+Sources:
+- One Piece recognition and language coverage: https://tcggraph.com/recognition/one-piece
+- Live socket, match response, prices and alternatives: https://tcggraph.com/recognition
+- Pricing: https://tcggraph.com/pricing
+- Terms of service: https://tcggraph.com/legal/terms
+- Privacy policy: https://tcggraph.com/legal/privacy
+
+### Alternative: CardOS Vision API
+
+CardOS documents a single-photo Vision endpoint for One Piece, with candidate alternatives, per-printing card records and a free feedback/confirmation endpoint. Its Card Data API includes 500 free credits/month; a vision identification costs 5 credits, and the published price after that is $2 per 1,000 credits (about $0.01 per identification). A scan with multiple printings is still a manual confirmation, and the confirmation endpoint trains the provider's matcher using the photo and the card the user selected. I did not find a live camera WebSocket in the reviewed CardOS docs, so it is a possible still-photo fallback, but TCGGraph currently fits both requested camera modes more closely.
+
+Sources:
+- Vision upload and cost: https://business.getcardos.com/docs/onepiece/card-printings
+- CardOS pricing: https://business.getcardos.com/pricing
+- CardOS confirmation/learning loop: https://business.getcardos.com/docs/vision/confirm
+
 ## Price research
 
 ### Cardmarket public files — strongest no-key European research option
