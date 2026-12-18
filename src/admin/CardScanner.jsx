@@ -367,10 +367,10 @@ export default function CardScanner({
   }
 
   useEffect(() => {
-    if (smartMode && !scanning && status && progress === 100) {
+    if (smartMode && !scanning && (status || error)) {
       requestAnimationFrame(() => smartResultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
     }
-  }, [smartMode, scanning, status, progress])
+  }, [smartMode, scanning, status, error, progress])
 
   const autoScanRunner = useRef(null)
   autoScanRunner.current = scanCard
