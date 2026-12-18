@@ -161,6 +161,27 @@ async function descriptorForUrl(url, timeoutMs) {
   return descriptor
 }
 
+function getExactImageUrls(match) {
+  return [...new Set([
+    ...(Array.isArray(match?.imageUrls) ? match.imageUrls : []),
+    match?.imageUrl,
+    match?.fallbackImageUrl,
+  ].filter((url) => typeof url === 'string' && url.trim()))].slice(0, 4)
+}
+
+async function descriptorForMatch(match, timeoutMs) {
+  // Catalogue resolver orders exact-printing URLs first, followed by
+  // same-language alternatives. Base-image fallbacks are excluded.
+  for (const url of getExactImageUrls(match)) {
+    try {
+      return await descriptorForUrl(url, timeoutMs)
+    } catch {
+      // Try the next same-catalogue candidate; OCR remains available if all fail.
+    }
+  }
+  return null
+}
+
 /**
  * Compare one cropped card photograph with a bounded set of exact catalogue
  * printing images. Cross-origin/CORP failures are skipped; OCR remains usable.
@@ -174,16 +195,12 @@ export async function scoreCatalogueMatchesByVisualSimilarity(file, matches = []
     bitmap = await createImageBitmap(file)
     const query = await descriptorFromSource(bitmap)
     const eligible = matches
-      .filter((match) => match?.id && match.imageUrl && !match.usesBaseImageFallback)
+      .filter((match) => match?.id && getExactImageUrls(match).length && !match.usesBaseImageFallback)
       .slice(0, limit)
     const pairs = await Promise.all(eligible.map(async (match) => {
-      try {
-        const reference = await descriptorForUrl(match.imageUrl, timeoutMs)
-        const score = scoreCardVisualDescriptors(query, reference)
-        return score === null ? null : [match.id, score]
-      } catch {
-        return null
-      }
+      const reference = await descriptorForMatch(match, timeoutMs)
+      const score = scoreCardVisualDescriptors(query, reference)
+      return score === null ? null : [match.id, score]
     }))
     return Object.fromEntries(pairs.filter(Boolean))
   } catch {
