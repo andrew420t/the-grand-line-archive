@@ -309,13 +309,13 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
             <div className="live-card-camera__camera-label">{cameraLabel}</div>
             <div className={steady ? 'live-card-camera__status is-ready' : 'live-card-camera__status'}>
               {steady ? <CheckCircle2 size={14} /> : <span className="live-card-camera__status-dot" />}
-              {steady ? 'Frame steady' : 'Align card and hold still'}
+              {steady ? 'Image steady · check card framing' : 'Align card and hold still'}
             </div>
           </div>
           <div className="live-card-camera__controls">
             <label className="live-card-camera__auto">
               <input type="checkbox" checked={autoCapture} disabled={disabled || capturing} onChange={(event) => setAutoCapture(event.target.checked)} />
-              <span><strong>Auto capture</strong><small>Capture one card when the image is steady. Turn on again for the next card.</small></span>
+              <span><strong>Auto capture when image is steady</strong><small>This checks image stability, not card identity. Keep the card fully inside the guide and review every result.</small></span>
             </label>
             <div className="live-card-camera__buttons">
               <button className="button button--outline" type="button" disabled={capturing || disabled} onClick={() => setFacingMode((current) => current === 'environment' ? 'user' : 'environment')}>
