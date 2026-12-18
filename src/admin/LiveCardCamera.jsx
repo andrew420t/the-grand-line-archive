@@ -60,7 +60,7 @@ function averageMotion(current, previous) {
   return difference / Math.max(1, sampledPixels * 3)
 }
 
-export default function LiveCardCamera({ onCapture, disabled = false }) {
+export default function LiveCardCamera({ onCapture, disabled = false, active = true }) {
   const [cameraActive, setCameraActive] = useState(false)
   const [facingMode, setFacingMode] = useState('environment')
   const [autoCapture, setAutoCapture] = useState(false)
@@ -81,8 +81,8 @@ export default function LiveCardCamera({ onCapture, disabled = false }) {
   busyRef.current = disabled || capturing
 
   useEffect(() => {
-    if (!cameraActive) return undefined
-    let active = true
+    if (!cameraActive || !active) return undefined
+    let mounted = true
     let stream
 
     const start = async () => {
@@ -102,7 +102,7 @@ export default function LiveCardCamera({ onCapture, disabled = false }) {
           },
           audio: false,
         })
-        if (!active) {
+        if (!mounted) {
           stream.getTracks().forEach((track) => track.stop())
           return
         }
@@ -117,7 +117,7 @@ export default function LiveCardCamera({ onCapture, disabled = false }) {
           video.srcObject = stream
           await video.play()
         }
-        if (!active) return
+        if (!mounted) return
         const settings = track?.getSettings?.() || {}
         setCameraLabel(settings.facingMode === 'user' ? 'Front camera' : 'Rear camera')
       } catch (error) {
@@ -134,13 +134,13 @@ export default function LiveCardCamera({ onCapture, disabled = false }) {
 
     start()
     return () => {
-      active = false
+      mounted = false
       stream?.getTracks().forEach((track) => track.stop())
       streamRef.current = null
       if (videoRef.current) videoRef.current.srcObject = null
       setSteady(false)
     }
-  }, [cameraActive, facingMode])
+  }, [cameraActive, facingMode, active])
 
   useEffect(() => {
     if (!cameraActive) return undefined
