@@ -260,6 +260,7 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
       await onCapture?.(file)
       setCaptureMessage(`Captured card · ${captureMethod} · ${canvas.width} × ${canvas.height}px · OCR starting`)
       setSteady(false)
+      closeCamera()
     } catch (error) {
       setCameraError(error?.message || 'The card could not be captured.')
     } finally {
@@ -278,7 +279,7 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
   }
 
   return (
-    <section className="live-card-camera" aria-labelledby="live-card-camera-title">
+    <section className={cameraActive ? "live-card-camera live-card-camera--fullscreen" : "live-card-camera"} aria-labelledby="live-card-camera-title">
       <div className="live-card-camera__heading">
         <div>
           <p className="eyebrow"><ScanLine size={14} /> SMART SCANNER · LIVE CAMERA</p>
