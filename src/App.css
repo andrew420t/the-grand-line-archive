@@ -7814,13 +7814,18 @@ h2 em {
 }
 
 
-/* Smart Scanner: keep the live camera as the primary workspace and use the
-   existing OCR engine only for its focused match-confirmation surface. */
+/* Smart Scanner: retain the full recognition and recovery interface below
+   the live camera. Hiding these children made no-match scans appear to do nothing. */
 .scanner-panel--smart {
-  display: contents;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
 }
-.scanner-panel--smart > :not(.scanner-match-confirmation__backdrop) {
-  display: none !important;
+.scanner-panel--smart > * {
+  min-width: 0;
+}
+.scanner-panel--smart .scanner-match-confirmation__backdrop {
+  z-index: 80;
 }
 .scanner-panel--smart .scanner-match-confirmation__backdrop {
   z-index: 80;
