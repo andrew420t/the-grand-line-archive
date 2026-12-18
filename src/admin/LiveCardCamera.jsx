@@ -205,22 +205,58 @@ export default function LiveCardCamera({ onCapture, disabled = false, active = t
       }
       const crop = getGuideCrop(video, previewRef.current, guideRef.current)
       if (!crop) throw new Error('Keep the full card inside the gold guide and try again.')
-      const maxHeight = 2400
-      const scale = Math.min(1, maxHeight / crop.height)
+
+      // Prefer a still exposure from the active rear-camera track. The live
+      // preview remains in-page; this avoids using a low-resolution video frame
+      // as the recognition source on browsers that support ImageCapture.
+      let source = video
+      let sourceWidth = video.videoWidth
+      let sourceHeight = video.videoHeight
+      let stillBitmap = null
+      let captureMethod = 'live frame'
+      const track = streamRef.current?.getVideoTracks?.()[0]
+      if (typeof ImageCapture !== 'undefined' && track) {
+        try {
+          const stillBlob = await new ImageCapture(track).takePhoto()
+          stillBitmap = await createImageBitmap(stillBlob)
+          source = stillBitmap
+          sourceWidth = stillBitmap.width
+          sourceHeight = stillBitmap.height
+          captureMethod = 'high-resolution still'
+        } catch {
+          // Some Safari/device combinations expose ImageCapture but reject
+          // takePhoto; keep the scanner usable with the live-frame fallback.
+        }
+      }
+
+      const scaleX = sourceWidth / video.videoWidth
+      const scaleY = sourceHeight / video.videoHeight
+      const sourceCrop = {
+        x: crop.x * scaleX,
+        y: crop.y * scaleY,
+        width: crop.width * scaleX,
+        height: crop.height * scaleY,
+      }
+      const maxHeight = 3000
+      const scale = Math.min(1, maxHeight / sourceCrop.height)
       const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(crop.width * scale))
-      canvas.height = Math.max(1, Math.round(crop.height * scale))
+      canvas.width = Math.max(1, Math.round(sourceCrop.width * scale))
+      canvas.height = Math.max(1, Math.round(sourceCrop.height * scale))
       const context = canvas.getContext('2d')
-      if (!context) throw new Error('Image capture is unavailable in this browser.')
-      context.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height)
+      if (!context) {
+        stillBitmap?.close?.()
+        throw new Error('Image capture is unavailable in this browser.')
+      }
+      context.drawImage(source, sourceCrop.x, sourceCrop.y, sourceCrop.width, sourceCrop.height, 0, 0, canvas.width, canvas.height)
+      stillBitmap?.close?.()
       const blob = await new Promise((resolve, reject) => canvas.toBlob(
         (value) => value ? resolve(value) : reject(new Error('The card image could not be created.')),
         'image/jpeg',
-        0.96,
+        0.97,
       ))
       const file = new File([blob], `live-card-${Date.now()}.jpg`, { type: 'image/jpeg' })
       await onCapture?.(file)
-      setCaptureMessage(`Captured card · ${canvas.width} × ${canvas.height}px · OCR starting`)
+      setCaptureMessage(`Captured card · ${captureMethod} · ${canvas.width} × ${canvas.height}px · OCR starting`)
       setSteady(false)
     } catch (error) {
       setCameraError(error?.message || 'The card could not be captured.')
