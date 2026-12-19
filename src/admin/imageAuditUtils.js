@@ -63,6 +63,8 @@ export async function loadImageWithRetry(url, {
       const response = await fetchImpl(url, { method: 'GET', signal: controller.signal, mode: 'cors', cache: 'no-cache' })
       const contentType = response.headers?.get?.('content-type') || ''
       lastHttpStatus = response.status
+      // The audit only needs response headers; downloading full card artwork wastes bandwidth.
+      try { await response.body?.cancel?.() } catch { /* Some fetch implementations already close the body. */ }
       if (response.ok && /^image\/(png|jpeg|webp|gif|avif)$/i.test(contentType)) {
         return { status: IMAGE_CHECK_STATUS.EXACT_LOADED, url, candidateUrl: url, attempts: attempt, retryCount: attempt - 1, httpStatus: response.status, contentType, upstreamStatus: response.headers?.get?.('x-card-image-upstream-status') || '', proxyError: response.headers?.get?.('x-card-image-error') || '' }
       }
@@ -272,6 +274,8 @@ export async function runResumableCatalogueAudit(records, {
   concurrency = 4,
   isPaused = () => false,
   onResult = () => {},
+  onBatch = () => {},
+  progressEvery = 20,
   auditRecord = auditCatalogueImageRecord,
   auditOptions = {},
 } = {}) {
@@ -279,6 +283,13 @@ export async function runResumableCatalogueAudit(records, {
   const results = new Map()
   let cursor = 0
   let completed = 0
+  let pendingProgress = []
+  const flushProgress = () => {
+    if (!pendingProgress.length) return
+    const batch = pendingProgress
+    pendingProgress = []
+    onBatch(batch, { completed, total: queue.length })
+  }
   const worker = async () => {
     while (cursor < queue.length) {
       while (isPaused()) await new Promise((resolve) => setTimeout(resolve, 100))
@@ -287,8 +298,11 @@ export async function runResumableCatalogueAudit(records, {
       results.set(catalogueAuditIdentity(queue[index]), result)
       completed += 1
       onResult(result, { completed, total: queue.length })
+      pendingProgress.push(result)
+      if (pendingProgress.length >= Math.max(1, progressEvery)) flushProgress()
     }
   }
   await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, queue.length || 1)) }, worker))
+  flushProgress()
   return { language, total: queue.length, completed, results: [...results.values()] }
 }
