@@ -229,6 +229,7 @@ export async function auditCatalogueImageRecord(record, {
   timeoutMs = 10000,
   retryDelayMs = 350,
   sleep,
+  candidateMode = 'all',
 } = {}) {
   const recordLanguage = record?.languageCode || record?.language || ''
   const checkedAt = () => new Date().toISOString()
@@ -250,10 +251,13 @@ export async function auditCatalogueImageRecord(record, {
       candidateResults: [],
     }
   }
+  const orderedCandidates = candidateMode === 'primary'
+    ? [candidates.find((candidate) => candidate.url === record?.imageUrl) || candidates.find((candidate) => candidate.kind === 'exact') || candidates[0]]
+    : candidates
   const candidateResults = []
   let lastDefinitive = null
   let lastTransient = null
-  for (const candidate of candidates) {
+  for (const candidate of orderedCandidates) {
     const result = await loadImageWithRetry(candidate.url, { fetchImpl, attempts, timeoutMs, retryDelayMs, ...(sleep ? { sleep } : {}) })
     const candidateResult = { ...result, candidateUrl: candidate.url, candidateKind: candidate.kind, candidateSource: candidate.source, checkedAt: checkedAt() }
     candidateResults.push(candidateResult)

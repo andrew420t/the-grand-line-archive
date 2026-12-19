@@ -453,3 +453,26 @@ test('does not accept an exact candidate without the audited printing key', asyn
   assert.equal(result.diagnostic, 'candidate-language-or-identity-unverified')
   assert.equal(calls, 0)
 })
+
+
+test('fast primary audit checks only the displayed image and leaves alternatives for separate discovery', async () => {
+  const requested = []
+  const record = {
+    id: 'fast-primary', languageCode: 'en', imageUrl: '/_card-image/bandai/en/OP01-001_p1.png',
+    imageCandidates: [
+      { url: '/_card-image/bandai/en/OP01-001_p1.png', kind: 'exact', language: 'en' },
+      { url: '/_card-image/bandai/en/OP01-001_p2.png', kind: 'alternative', language: 'en' },
+      { url: '/_card-image/bandai/en/OP01-001.png', kind: 'base-fallback', language: 'en' },
+    ],
+  }
+  const result = await auditCatalogueImageRecord(record, {
+    language: 'en', candidateMode: 'primary', attempts: 1,
+    fetchImpl: async (url) => {
+      requested.push(url)
+      return new Response(new Blob(['image']), { status: 200, headers: { 'content-type': 'image/png' } })
+    },
+  })
+  assert.equal(result.status, IMAGE_CHECK_STATUS.EXACT_LOADED)
+  assert.deepEqual(requested, ['/_card-image/bandai/en/OP01-001_p1.png'])
+  assert.equal(result.candidateResults.length, 1)
+})

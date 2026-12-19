@@ -5,7 +5,7 @@ import { deleteLibraryPhoto, listLibraryPhotos, uploadLibraryPhotos } from './pr
 import { getCatalogueCoverageReport, getCatalogueImageAuditInventory, getCatalogueImageGallery, saveCatalogueOverride, saveDonCardSetOverride } from './cardCatalogue'
 import { loadAdminLibraryFileDraft, saveAdminLibraryFileDraft } from './adminDraftStorage'
 import { readPersistentDraft, savePersistentDraft } from './persistentDraftStorage'
-import { auditCatalogueImageRecord, buildImageAuditSummary, buildImageAuditLanguageReport, createCorrectedImageAuditRecord, isConfirmedMissingImageRecord, IMAGE_CHECK_STATUS, runResumableCatalogueAudit } from './imageAuditUtils.js'
+import { auditCatalogueImageRecord, buildImageAuditSummary, buildImageAuditLanguageReport, createCorrectedImageAuditRecord, isConfirmedMissingImageRecord, IMAGE_CHECK_STATUS, mapWithConcurrency, runResumableCatalogueAudit } from './imageAuditUtils.js'
 
 const DON_SET_OPTIONS = [
   ...Array.from({ length: 18 }, (_, index) => 'OP-' + String(index + 1).padStart(2, '0')),
@@ -232,9 +232,9 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
         language,
         // Bounded parallelism: enough throughput for large inventories without
         // flooding the image proxy or browser connection pool.
-        concurrency: 16,
+        concurrency: 24,
         isPaused: () => auditPauseState.current[language],
-        auditRecord: (item, options) => auditCatalogueImageRecord(item, { ...options, attempts: 1, timeoutMs: 5000, retryDelayMs: 250 }),
+        auditRecord: (item, options) => auditCatalogueImageRecord(item, { ...options, attempts: 1, timeoutMs: 2500, retryDelayMs: 0, candidateMode: 'primary' }),
         progressEvery: 25,
         onBatch: (batch, progress) => setAuditSessions((current) => {
           const session = current[language] || {}
@@ -301,7 +301,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
         let refreshed
         try {
           // A retry is deliberately more patient than the fast first pass.
-          refreshed = await auditCatalogueImageRecord(record, { language, attempts: 2, timeoutMs: 12000, retryDelayMs: 500 })
+          refreshed = await auditCatalogueImageRecord(record, { language, attempts: 1, timeoutMs: 3500, retryDelayMs: 0, candidateMode: 'primary' })
         } catch (retryError) {
           refreshed = { ...record, status: IMAGE_CHECK_STATUS.TEMPORARY_FAILURE, diagnostic: retryError.message || 'Retry request failed' }
         }
@@ -317,7 +317,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
     try {
       // Bounded retry concurrency avoids serial multi-hour retries and avoids
       // overwhelming the image proxy when many first-pass requests timed out.
-      await Promise.all(Array.from({ length: Math.min(8, retryable.length) }, worker))
+      await Promise.all(Array.from({ length: Math.min(20, retryable.length) }, worker))
       setSelectedAuditIds((current) => ({ ...current, [language]: [] }))
     } finally {
       retryLock.current[language] = false
@@ -376,12 +376,10 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
       const inventory = await getCatalogueImageAuditInventory(language)
       const candidates = inventory.records.filter((item) => missingIds.has(item.id))
       let completed = 0
-      const refreshed = []
-      for (const record of candidates) {
+      const refreshed = await mapWithConcurrency(candidates, 12, async (record) => {
         const result = await auditCatalogueImageRecord(record, {
-          language, attempts: 2, timeoutMs: 12000, retryDelayMs: 400,
+          language, attempts: 1, timeoutMs: 3500, retryDelayMs: 0,
         })
-        refreshed.push(result)
         completed += 1
         setAuditRecoveryProgress((current) => ({ ...current, [language]: { completed, total: candidates.length, mode: 'discovering' } }))
         setAuditSessions((current) => {
@@ -390,7 +388,8 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
           byId.set(result.id, result)
           return { ...current, [language]: { ...session, results: [...byId.values()] } }
         })
-      }
+        return result
+      })
       const exact = refreshed.filter((item) => item.status === IMAGE_CHECK_STATUS.EXACT_LOADED).length
       const alternate = refreshed.filter((item) => item.status === IMAGE_CHECK_STATUS.ALTERNATIVE_LOADED).length
       const fallback = refreshed.filter((item) => item.status === IMAGE_CHECK_STATUS.BASE_FALLBACK_LOADED).length
