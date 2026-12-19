@@ -380,6 +380,16 @@ test('supports Chinese candidate auditing and exact-language correction', async 
   assert.throws(() => createCorrectedImageAuditRecord(record, 'https://images.example/jp-card.png', 'jp'), /language must match/)
 })
 
+
+test('only definitive missing records with matching language and printing identity are importable', () => {
+  const missing = { id: 'en:1', printingKey: 'print-1', cardNumber: 'OP01-001', languageCode: 'en', status: IMAGE_CHECK_STATUS.MISSING }
+  assert.equal(isConfirmedMissingImageRecord(missing, 'en'), true)
+  assert.equal(isConfirmedMissingImageRecord({ ...missing, status: IMAGE_CHECK_STATUS.TIMEOUT }, 'en'), false)
+  assert.equal(isConfirmedMissingImageRecord({ ...missing, languageCode: 'jp' }, 'en'), false)
+  assert.equal(isConfirmedMissingImageRecord({ ...missing, printingKey: '', id: '' }, 'en'), false)
+  assert.equal(isConfirmedMissingImageRecord({ ...missing, cardNumber: '' }, 'en'), false)
+})
+
 test('language report separates confirmed missing from uncertain and incomplete work', () => {
   const report = buildImageAuditLanguageReport('cn', {
     status: 'running', total: 4, results: [
