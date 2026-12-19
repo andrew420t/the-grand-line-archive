@@ -5,7 +5,7 @@ import { deleteLibraryPhoto, listLibraryPhotos, uploadLibraryPhotos } from './pr
 import { getCatalogueCoverageReport, getCatalogueImageAuditInventory, getCatalogueImageGallery, saveCatalogueOverride, saveDonCardSetOverride } from './cardCatalogue'
 import { loadAdminLibraryFileDraft, saveAdminLibraryFileDraft } from './adminDraftStorage'
 import { readPersistentDraft, savePersistentDraft } from './persistentDraftStorage'
-import { auditCatalogueImageRecord, buildImageAuditSummary, buildImageAuditLanguageReport, createCorrectedImageAuditRecord, isConfirmedMissingImageRecord, IMAGE_CHECK_STATUS, runResumableCatalogueAudit } from './imageAuditUtils.js'
+import { auditCatalogueImageRecord, buildImageAuditSummary, buildImageAuditLanguageReport, createCorrectedImageAuditRecord, isConfirmedMissingImageRecord, IMAGE_CHECK_STATUS, mapWithConcurrency, runResumableCatalogueAudit } from './imageAuditUtils.js'
 
 const DON_SET_OPTIONS = [
   ...Array.from({ length: 18 }, (_, index) => 'OP-' + String(index + 1).padStart(2, '0')),
@@ -232,16 +232,18 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
         language,
         // Bounded parallelism: enough throughput for large inventories without
         // flooding the image proxy or browser connection pool.
-        concurrency: 16,
+        concurrency: 8,
+        minConcurrency: 3,
+        maxConcurrency: 16,
         isPaused: () => auditPauseState.current[language],
-        auditRecord: (item, options) => auditCatalogueImageRecord(item, { ...options, attempts: 1, timeoutMs: 5000, retryDelayMs: 250 }),
-        progressEvery: 25,
+        auditRecord: (item, options) => auditCatalogueImageRecord(item, { ...options, attempts: 1, timeoutMs: 4500, retryDelayMs: 0, candidateMode: 'primary' }),
+        progressEvery: 10,
         onBatch: (batch, progress) => setAuditSessions((current) => {
           const session = current[language] || {}
           const byId = new Map((session.results || []).map((item) => [item.id, item]))
           for (const result of batch) byId.set(result.id, result)
           const results = [...byId.values()]
-          return { ...current, [language]: { ...session, status: auditPauseState.current[language] ? 'paused' : 'running', results, completed: progress.completed + priorResults.length, retryCount: results.reduce((sum, item) => sum + (item.retryCount || 0), 0) } }
+          return { ...current, [language]: { ...session, status: auditPauseState.current[language] ? 'paused' : 'running', results, completed: progress.completed + priorResults.length, adaptiveConcurrency: progress.concurrency, retryCount: results.reduce((sum, item) => sum + (item.retryCount || 0), 0) } }
         }),
       })
       const resultsById = new Map(priorResults.map((item) => [item.id, item]))
@@ -301,7 +303,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
         let refreshed
         try {
           // A retry is deliberately more patient than the fast first pass.
-          refreshed = await auditCatalogueImageRecord(record, { language, attempts: 2, timeoutMs: 12000, retryDelayMs: 500 })
+          refreshed = await auditCatalogueImageRecord(record, { language, attempts: 1, timeoutMs: 5000, retryDelayMs: 0, candidateMode: 'primary' })
         } catch (retryError) {
           refreshed = { ...record, status: IMAGE_CHECK_STATUS.TEMPORARY_FAILURE, diagnostic: retryError.message || 'Retry request failed' }
         }
@@ -317,7 +319,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
     try {
       // Bounded retry concurrency avoids serial multi-hour retries and avoids
       // overwhelming the image proxy when many first-pass requests timed out.
-      await Promise.all(Array.from({ length: Math.min(8, retryable.length) }, worker))
+      await Promise.all(Array.from({ length: Math.min(6, retryable.length) }, worker))
       setSelectedAuditIds((current) => ({ ...current, [language]: [] }))
     } finally {
       retryLock.current[language] = false
@@ -376,12 +378,10 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
       const inventory = await getCatalogueImageAuditInventory(language)
       const candidates = inventory.records.filter((item) => missingIds.has(item.id))
       let completed = 0
-      const refreshed = []
-      for (const record of candidates) {
+      const refreshed = await mapWithConcurrency(candidates, 6, async (record) => {
         const result = await auditCatalogueImageRecord(record, {
-          language, attempts: 2, timeoutMs: 12000, retryDelayMs: 400,
+          language, attempts: 1, timeoutMs: 5000, retryDelayMs: 0,
         })
-        refreshed.push(result)
         completed += 1
         setAuditRecoveryProgress((current) => ({ ...current, [language]: { completed, total: candidates.length, mode: 'discovering' } }))
         setAuditSessions((current) => {
@@ -390,7 +390,8 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
           byId.set(result.id, result)
           return { ...current, [language]: { ...session, results: [...byId.values()] } }
         })
-      }
+        return result
+      })
       const exact = refreshed.filter((item) => item.status === IMAGE_CHECK_STATUS.EXACT_LOADED).length
       const alternate = refreshed.filter((item) => item.status === IMAGE_CHECK_STATUS.ALTERNATIVE_LOADED).length
       const fallback = refreshed.filter((item) => item.status === IMAGE_CHECK_STATUS.BASE_FALLBACK_LOADED).length
@@ -575,14 +576,14 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
       <details className="image-library-disclosure image-library-diagnostics" onToggle={(event) => { if (event.currentTarget.open) loadCoverageReport() }}>
         <summary>
           <span className="image-library-disclosure__copy">
-            <strong>Find missing card images</strong>
-            <small>Scan the catalogue, see which cards are missing images, and check for other known image references.</small>
+            <strong>Card Health Audit</strong>
+            <small>Quickly check card image health, isolate genuine missing images, and recover uncertain checks without restarting the whole catalogue.</small>
           </span>
           <span className="image-library-disclosure__meta">Image finder <span aria-hidden="true">⌄</span></span>
         </summary>
         <section className="catalogue-health-panel">
-          <div className="photo-studio__heading"><div><p className="eyebrow">IMAGE FINDER · STEP 1</p><h3>Scan the card catalogue</h3></div></div>
-          <p className="muted-copy">Choose one language, or scan all three. Wait for a scan to finish before using its missing-image count. This checks image references already indexed by the catalogue.</p>
+          <div className="photo-studio__heading"><div><p className="eyebrow">CARD HEALTH · V2</p><h3>Fast, adaptive catalogue scan</h3></div></div>
+          <p className="muted-copy">Choose one language or scan all three. The scanner starts with a safe request rate, increases speed when sources are healthy, and backs off automatically when they struggle. Same-origin Bandai images use lightweight HEAD checks; external image sources keep GET compatibility. Timeouts stay unresolved — they are never counted as missing.</p>
           <div className="catalogue-reference-actions"><button className="button button--gold" type="button" disabled={matrixRunning} onClick={runAllLanguageAudits}>{matrixRunning ? 'Scanning catalogue…' : 'Scan all three languages'}</button></div>
           <div className="catalogue-health-unassigned">
             <h4>Or scan one language</h4>
@@ -610,9 +611,9 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
                 )
                 return <div className="catalogue-health-unassigned" key={language}>
                   <strong>{label} audit · {session.status || 'idle'}</strong>
-                  <p className="muted-copy">{session.completed || 0}/{session.total || 0} completed · {Math.max(0, (session.total || 0) - (session.completed || 0))} remaining · {session.retryCount || 0} retries · last run {session.lastRunAt ? new Date(session.lastRunAt).toLocaleString() : 'never'}</p>
+                  <p className="muted-copy">{session.completed || 0}/{session.total || 0} completed · {Math.max(0, (session.total || 0) - (session.completed || 0))} remaining · {session.retryCount || 0} retries · {session.adaptiveConcurrency || 8} parallel · last run {session.lastRunAt ? new Date(session.lastRunAt).toLocaleString() : 'never'}</p>
                   <p className="muted-copy">Exact {counts[IMAGE_CHECK_STATUS.EXACT_LOADED] || 0} · Alternative {counts[IMAGE_CHECK_STATUS.ALTERNATIVE_LOADED] || 0} · Base fallback {counts[IMAGE_CHECK_STATUS.BASE_FALLBACK_LOADED] || 0} · Missing {counts[IMAGE_CHECK_STATUS.MISSING] || 0} · Temporary {counts[IMAGE_CHECK_STATUS.TEMPORARY_FAILURE] || 0} · Timeouts {counts[IMAGE_CHECK_STATUS.TIMEOUT] || 0} · Invalid {counts[IMAGE_CHECK_STATUS.INVALID_URL] || 0} · No reference {counts[IMAGE_CHECK_STATUS.NO_REFERENCE] || 0}</p>
-                  <p className="muted-copy" role="status">{languageReport.complete ? 'Audit complete for this discovered catalogue feed.' : session.status === 'running' ? 'Audit in progress — results are provisional.' : 'Audit not complete — do not treat these counts as final.'} Confirmed missing: {languageReport.confirmedMissing.length} · No reference: {languageReport.noReference.length} · Uncertain (timeouts/temporary): {languageReport.uncertain.length} · Invalid: {languageReport.invalid.length}</p>
+                  <p className="muted-copy" role="status">{languageReport.complete ? (languageReport.uncertain.length ? 'Scan pass complete; some images remain unverified and need recovery.' : 'Audit complete for this discovered catalogue feed.') : session.status === 'running' ? 'Audit in progress — results are provisional.' : 'Audit not complete — do not treat these counts as final.'} Confirmed missing: {languageReport.confirmedMissing.length} · No reference: {languageReport.noReference.length} · Uncertain (timeouts/temporary): {languageReport.uncertain.length} · Invalid: {languageReport.invalid.length}</p>
                   <details className="catalogue-health-missing">
                     <summary>Confirmed missing {label} images ({languageReport.confirmedMissing.length})</summary>
                     {languageReport.confirmedMissing.length ? <>

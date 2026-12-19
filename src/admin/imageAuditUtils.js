@@ -78,7 +78,9 @@ export async function loadImageWithRetry(url, {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), timeoutMs)
     try {
-      const response = await fetchImpl(url, { method: 'GET', signal: controller.signal, mode: 'cors', cache: 'no-cache' })
+      // The same-origin Bandai image Worker supports HEAD, so probe headers without transferring artwork bytes. External sources retain GET compatibility.
+      const probeMethod = url.startsWith('/_card-image/') ? 'HEAD' : 'GET'
+      const response = await fetchImpl(url, { method: probeMethod, signal: controller.signal, mode: 'cors', cache: 'no-cache' })
       const contentType = response.headers?.get?.('content-type') || ''
       lastHttpStatus = response.status
       // The audit only needs response headers; downloading full card artwork wastes bandwidth.
@@ -229,6 +231,7 @@ export async function auditCatalogueImageRecord(record, {
   timeoutMs = 10000,
   retryDelayMs = 350,
   sleep,
+  candidateMode = 'all',
 } = {}) {
   const recordLanguage = record?.languageCode || record?.language || ''
   const checkedAt = () => new Date().toISOString()
@@ -250,10 +253,13 @@ export async function auditCatalogueImageRecord(record, {
       candidateResults: [],
     }
   }
+  const orderedCandidates = candidateMode === 'primary'
+    ? [candidates.find((candidate) => candidate.url === record?.imageUrl) || candidates.find((candidate) => candidate.kind === 'exact') || candidates[0]]
+    : candidates
   const candidateResults = []
   let lastDefinitive = null
   let lastTransient = null
-  for (const candidate of candidates) {
+  for (const candidate of orderedCandidates) {
     const result = await loadImageWithRetry(candidate.url, { fetchImpl, attempts, timeoutMs, retryDelayMs, ...(sleep ? { sleep } : {}) })
     const candidateResult = { ...result, candidateUrl: candidate.url, candidateKind: candidate.kind, candidateSource: candidate.source, checkedAt: checkedAt() }
     candidateResults.push(candidateResult)
@@ -290,44 +296,66 @@ export function dedupeCatalogueAuditRecords(records = []) {
 }
 
 /** Run a resumable bounded queue; pause is observed between records. */
+/**
+ * Adaptive, resumable queue. Starts conservatively and increases throughput
+ * only while the source is healthy. Transient failures reduce concurrency.
+ * A single rejected request is isolated and never aborts the whole scan.
+ */
 export async function runResumableCatalogueAudit(records, {
-  language,
-  concurrency = 4,
-  isPaused = () => false,
-  onResult = () => {},
-  onBatch = () => {},
-  progressEvery = 20,
-  auditRecord = auditCatalogueImageRecord,
-  auditOptions = {},
+  language, concurrency = 8, minConcurrency = 3, maxConcurrency = 16,
+  isPaused = () => false, onResult = () => {}, onBatch = () => {},
+  progressEvery = 10, auditRecord = auditCatalogueImageRecord, auditOptions = {},
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 } = {}) {
   const queue = dedupeCatalogueAuditRecords(records).filter((record) => (record.languageCode || record.language) === language)
   const results = new Map()
-  let cursor = 0
-  let completed = 0
+  let cursor = 0, completed = 0, active = 0
+  let targetConcurrency = Math.max(1, Math.min(maxConcurrency, concurrency))
+  const minimum = Math.max(1, Math.min(minConcurrency, targetConcurrency))
+  const maximum = Math.max(targetConcurrency, maxConcurrency)
+  let healthyStreak = 0
   let pendingProgress = []
   const flushProgress = () => {
     if (!pendingProgress.length) return
     const batch = pendingProgress
     pendingProgress = []
-    onBatch(batch, { completed, total: queue.length })
+    onBatch(batch, { completed, total: queue.length, concurrency: targetConcurrency, active })
   }
   const worker = async () => {
     while (cursor < queue.length) {
-      while (isPaused()) await new Promise((resolve) => setTimeout(resolve, 100))
-      const index = cursor++
-      const result = await auditRecord(queue[index], { language, ...auditOptions })
-      results.set(catalogueAuditIdentity(queue[index]), result)
+      while (isPaused() || active >= targetConcurrency) await sleep(40)
+      if (cursor >= queue.length) return
+      const record = queue[cursor++]
+      active += 1
+      let result
+      try {
+        result = await auditRecord(record, { language, ...auditOptions })
+      } catch (error) {
+        result = { ...record, status: IMAGE_CHECK_STATUS.TEMPORARY_FAILURE, diagnostic: error?.message || 'Image probe failed unexpectedly', checkedAt: new Date().toISOString(), candidateResults: [] }
+      } finally {
+        active -= 1
+      }
+      if ([IMAGE_CHECK_STATUS.TIMEOUT, IMAGE_CHECK_STATUS.TEMPORARY_FAILURE].includes(result?.status)) {
+        healthyStreak = 0
+        targetConcurrency = Math.max(minimum, Math.floor(targetConcurrency / 2))
+      } else {
+        healthyStreak += 1
+        if (healthyStreak >= 20 && targetConcurrency < maximum) {
+          targetConcurrency += 1
+          healthyStreak = 0
+        }
+      }
+      results.set(catalogueAuditIdentity(record), result)
       completed += 1
-      onResult(result, { completed, total: queue.length })
+      try { onResult(result, { completed, total: queue.length, concurrency: targetConcurrency }) } catch { /* UI callbacks must not abort scanning. */ }
       pendingProgress.push(result)
       if (pendingProgress.length >= Math.max(1, progressEvery)) flushProgress()
     }
   }
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, queue.length || 1)) }, worker))
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(maximum, queue.length || 1)) }, () => worker()))
   flushProgress()
-  return { language, total: queue.length, completed, results: [...results.values()] }
+  return { language, total: queue.length, completed, concurrency: targetConcurrency, results: [...results.values()] }
 }
-
 
 /** Only a definitive 404/410 for this exact language/printing is eligible for recovery. */
 export function isConfirmedMissingImageRecord(record, language) {
