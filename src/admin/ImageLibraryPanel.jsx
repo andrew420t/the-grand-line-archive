@@ -206,7 +206,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
   }, [user?.id, auditSessions])
 
   const runReferenceMatrixCheck = async (language, resume = false) => {
-    if (!['en', 'jp'].includes(language) || matrixCheckLock.current[language]) return
+    if (!['en', 'jp', 'cn'].includes(language) || matrixCheckLock.current[language]) return
     matrixCheckLock.current[language] = true
     auditPauseState.current[language] = false
     setMatrixRunning(true); setMatrixError('')
@@ -253,7 +253,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
       setAuditSessions((current) => ({ ...current, [language]: { ...current[language], status: 'error', errorSummary: checkError.message || 'Audit failed' } }))
     } finally {
       matrixCheckLock.current[language] = false
-      setMatrixRunning(matrixCheckLock.current.en || matrixCheckLock.current.jp)
+      setMatrixRunning(matrixCheckLock.current.en || matrixCheckLock.current.jp || matrixCheckLock.current.cn)
     }
   }
 
