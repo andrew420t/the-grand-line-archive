@@ -221,16 +221,23 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
       }))
       const run = await runResumableCatalogueAudit(pending, {
         language,
-        concurrency: 4,
+        // Bounded parallelism: enough throughput for large inventories without
+        // flooding the image proxy or browser connection pool.
+        concurrency: 16,
         isPaused: () => auditPauseState.current[language],
-        auditRecord: (item, options) => auditCatalogueImageRecord(item, { ...options, attempts: 2, timeoutMs: 10000, retryDelayMs: 400 }),
-        onResult: (result) => setAuditSessions((current) => {
+        auditRecord: (item, options) => auditCatalogueImageRecord(item, { ...options, attempts: 1, timeoutMs: 5000, retryDelayMs: 250 }),
+        progressEvery: 25,
+        onBatch: (batch, progress) => setAuditSessions((current) => {
           const session = current[language] || {}
-          const results = [...(session.results || []).filter((item) => item.id !== result.id), result]
-          return { ...current, [language]: { ...session, status: auditPauseState.current[language] ? 'paused' : 'running', results, completed: results.length, retryCount: results.reduce((sum, item) => sum + (item.retryCount || 0), 0) } }
+          const byId = new Map((session.results || []).map((item) => [item.id, item]))
+          for (const result of batch) byId.set(result.id, result)
+          const results = [...byId.values()]
+          return { ...current, [language]: { ...session, status: auditPauseState.current[language] ? 'paused' : 'running', results, completed: progress.completed + priorResults.length, retryCount: results.reduce((sum, item) => sum + (item.retryCount || 0), 0) } }
         }),
       })
-      const results = [...priorResults, ...run.results]
+      const resultsById = new Map(priorResults.map((item) => [item.id, item]))
+      for (const item of run.results) resultsById.set(item.id, item)
+      const results = [...resultsById.values()]
       const finishedAt = new Date().toISOString()
       setMatrixResults(results)
       setAuditSessions((current) => {
