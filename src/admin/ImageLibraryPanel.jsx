@@ -263,6 +263,12 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
     }
   }
 
+  const runAllLanguageAudits = async () => {
+    for (const language of ['en', 'jp', 'cn']) {
+      await runReferenceMatrixCheck(language)
+    }
+  }
+
   const pauseReferenceAudit = (language) => {
     auditPauseState.current[language] = true
     setAuditSessions((current) => ({ ...current, [language]: { ...current[language], status: 'paused' } }))
@@ -572,7 +578,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
             <strong>Advanced catalogue health</strong>
             <small>Optional maintenance report: source freshness, set coverage and image-source gaps. It does not affect uploads or stock.</small>
           </span>
-          <span className="image-library-disclosure__meta">Advanced details <span aria-hidden="true">⌄</span></span>
+          <span className="image-library-disclosure__meta">Image finder <span aria-hidden="true">⌄</span></span>
         </summary>
         <section className="catalogue-health-panel">
           <div className="photo-studio__heading"><div><p className="eyebrow">REFERENCE CATALOGUE</p><h3>Catalogue source health</h3></div></div>
@@ -581,9 +587,9 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
             <h4>Complete available catalogue image audit</h4>
             <p className="muted-copy">Runs independently for the selected language across every available gallery catalogue entry, including records without image URLs. These totals describe discovered catalogue records, not authoritative expected set coverage. This first pass verifies each record's primary image reference; alternate/base fallback verification is a separate follow-up.</p>
             <div className="catalogue-reference-actions">
-              <button className="button button--outline" type="button" disabled={matrixRunning} onClick={() => runReferenceMatrixCheck('en')}>{matrixRunning ? 'Auditing…' : 'Run English audit'}</button>
-              <button className="button button--outline" type="button" disabled={matrixRunning} onClick={() => runReferenceMatrixCheck('jp')}>{matrixRunning ? 'Auditing…' : 'Run Japanese audit'}</button>
-              <button className="button button--outline" type="button" disabled={matrixRunning} onClick={() => runReferenceMatrixCheck('cn')}>{matrixRunning ? 'Auditing…' : 'Run Chinese audit'}</button>
+              <button className="button button--outline" type="button" disabled={matrixRunning} onClick={() => runReferenceMatrixCheck('en')}>{matrixRunning ? 'Scanning…' : 'Scan English'}</button>
+              <button className="button button--outline" type="button" disabled={matrixRunning} onClick={() => runReferenceMatrixCheck('jp')}>{matrixRunning ? 'Scanning…' : 'Scan Japanese'}</button>
+              <button className="button button--outline" type="button" disabled={matrixRunning} onClick={() => runReferenceMatrixCheck('cn')}>{matrixRunning ? 'Scanning…' : 'Scan Chinese'}</button>
             </div>
             <div className="catalogue-reference-actions">
               {['en', 'jp', 'cn'].map((language) => {
@@ -609,7 +615,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
                   <details className="catalogue-health-missing">
                     <summary>Confirmed missing {label} images ({languageReport.confirmedMissing.length})</summary>
                     {languageReport.confirmedMissing.length ? <>
-                      <p className="muted-copy">Only definitive missing responses are eligible. Paste an exact replacement image URL, select the cards, and import. Each image is checked live before its reference is saved. Timeouts and uncertain checks are excluded.</p>
+                      <p className="muted-copy">These cards returned a definite missing-image response. First choose “Find possible images” to check existing catalogue references. Temporary errors and timeouts are not counted as missing.</p>
                       <div className="catalogue-health-table">
                         {languageReport.confirmedMissing.map((item) => <div className="catalogue-health-row" key={item.id}>
                           <label><input aria-label={'Select ' + item.cardNumber + ' for image recovery'} type="checkbox" checked={(selectedRecoveryIds[language] || []).includes(item.id)} onChange={(event) => setSelectedRecoveryIds((current) => ({ ...current, [language]: event.target.checked ? [...(current[language] || []), item.id] : (current[language] || []).filter((id) => id !== item.id) }))} /> Select</label>
@@ -621,10 +627,10 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
                       </div>
                       {!imageRecoveryImportEnabled && <p className="muted-copy" role="status">Import is locked unless this is a preview build connected to the dedicated Testing Supabase project and VITE_ENABLE_IMAGE_RECOVERY_IMPORT=true. Production builds can never enable this recovery import.</p>}
                       <button className="button button--outline" type="button" disabled={!!auditRecoveryProgress[language]} onClick={() => discoverMissingImageCandidates(language, languageReport.confirmedMissing)}>
-                        {auditRecoveryProgress[language]?.mode === 'discovering' ? 'Checking indexed candidates ' + auditRecoveryProgress[language].completed + '/' + auditRecoveryProgress[language].total + '…' : 'Find and verify available image candidates'}
+                        {auditRecoveryProgress[language]?.mode === 'discovering' ? 'Checking indexed candidates ' + auditRecoveryProgress[language].completed + '/' + auditRecoveryProgress[language].total + '…' : 'Find possible images'}
                       </button>
                       <button className="button button--outline" type="button" disabled={!imageRecoveryImportEnabled || !!auditRecoveryProgress[language] || !(selectedRecoveryIds[language] || []).some((id) => languageReport.confirmedMissing.some((item) => item.id === id && String(auditRecoveryInputs[item.id] || '').trim()))} onClick={() => importConfirmedMissingImages(language, languageReport.confirmedMissing)}>
-                        {auditRecoveryProgress[language]?.mode !== 'discovering' && auditRecoveryProgress[language] ? 'Verifying and importing ' + auditRecoveryProgress[language].completed + '/' + auditRecoveryProgress[language].total + '…' : 'Import verified missing images (' + (selectedRecoveryIds[language] || []).length + ')'}
+                        {auditRecoveryProgress[language]?.mode !== 'discovering' && auditRecoveryProgress[language] ? 'Verifying and importing ' + auditRecoveryProgress[language].completed + '/' + auditRecoveryProgress[language].total + '…' : 'Save verified image references (' + (selectedRecoveryIds[language] || []).length + ')'}
                       </button>
                     </> : <p className="muted-copy">No confirmed missing images recorded in this session.</p>}
                   </details>
