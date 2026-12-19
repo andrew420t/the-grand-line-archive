@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { hasSupabaseConfig, isPreviewBuild } from '../lib/supabase.js'
 import { Check, ImagePlus, PackagePlus, RefreshCw, ShieldAlert, Trash2, Upload } from 'lucide-react'
 import { deleteLibraryPhoto, listLibraryPhotos, uploadLibraryPhotos } from './productStorage'
 import { getCatalogueCoverageReport, getCatalogueImageAuditInventory, getCatalogueImageGallery, saveCatalogueOverride, saveDonCardSetOverride } from './cardCatalogue'
 import { loadAdminLibraryFileDraft, saveAdminLibraryFileDraft } from './adminDraftStorage'
 import { readPersistentDraft, savePersistentDraft } from './persistentDraftStorage'
-import { auditCatalogueImageRecord, buildImageAuditSummary, buildImageAuditLanguageReport, createCorrectedImageAuditRecord, IMAGE_CHECK_STATUS, runResumableCatalogueAudit } from './imageAuditUtils.js'
+import { auditCatalogueImageRecord, buildImageAuditSummary, buildImageAuditLanguageReport, createCorrectedImageAuditRecord, isConfirmedMissingImageRecord, IMAGE_CHECK_STATUS, runResumableCatalogueAudit } from './imageAuditUtils.js'
 
 const DON_SET_OPTIONS = [
   ...Array.from({ length: 18 }, (_, index) => 'OP-' + String(index + 1).padStart(2, '0')),
@@ -16,6 +17,8 @@ const DON_SET_OPTIONS = [
 ]
 
 export default function ImageLibraryPanel({ user, onAddCard }) {
+  // Recovery writes are opt-in and must only be enabled in a Testing-Supabase preview environment.
+  const imageRecoveryImportEnabled = isPreviewBuild && hasSupabaseConfig && import.meta.env.VITE_ENABLE_IMAGE_RECOVERY_IMPORT === 'true'
   const inputRef = useRef(null)
   const uploadLock = useRef(false)
   const deleteLock = useRef(false)
@@ -62,6 +65,9 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
   const [selectedAuditIds, setSelectedAuditIds] = useState({ en: [], jp: [], cn: [] })
   const [auditRetryProgress, setAuditRetryProgress] = useState({ en: null, jp: null, cn: null })
   const [auditCorrectionInputs, setAuditCorrectionInputs] = useState({})
+  const [auditRecoveryInputs, setAuditRecoveryInputs] = useState({})
+  const [selectedRecoveryIds, setSelectedRecoveryIds] = useState({ en: [], jp: [], cn: [] })
+  const [auditRecoveryProgress, setAuditRecoveryProgress] = useState({ en: null, jp: null, cn: null })
   const [auditFilters, setAuditFilters] = useState({ en: {}, jp: {}, cn: {} })
   const [auditSessions, setAuditSessions] = useState(() => {
     const saved = readPersistentDraft(user?.id, 'image-audit-sessions', {
@@ -327,7 +333,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
           language: language === 'jp' ? 'Japanese' : language === 'cn' ? 'Chinese (CN)' : 'English',
           set_code: record.setCode || '',
           variant_label: record.variantLabel || record.variant || '',
-          reference_printing_key: record.printingKey || '',
+          reference_printing_key: record.printingKey,
           reference_image_url: correctedRecord.imageUrl,
           reference_image_source: 'Administrator-corrected image reference',
         },
@@ -350,6 +356,70 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
     } catch (correctionError) {
       setMatrixError(correctionError.message || 'Could not correct and retry this image reference.')
     }
+  }
+
+  const importConfirmedMissingImages = async (language, records) => {
+    if (!imageRecoveryImportEnabled) {
+      setMatrixError('Image recovery import is disabled until the preview is explicitly configured for Testing Supabase.')
+      return
+    }
+    const selectedIds = new Set(selectedRecoveryIds[language] || [])
+    const eligible = records.filter((item) =>
+      selectedIds.has(item.id) && isConfirmedMissingImageRecord(item, language) &&
+      String(auditRecoveryInputs[item.id] || '').trim()
+    )
+    if (!eligible.length || auditRecoveryProgress[language]) return
+    setAuditRecoveryProgress((current) => ({ ...current, [language]: { completed: 0, total: eligible.length } }))
+    setMatrixError('')
+    let completed = 0
+    const imported = []
+    const failures = []
+    for (const record of eligible) {
+      try {
+        const corrected = createCorrectedImageAuditRecord(record, auditRecoveryInputs[record.id], language)
+        const verified = await auditCatalogueImageRecord(corrected, {
+          language, attempts: 3, timeoutMs: 12000, retryDelayMs: 500,
+        })
+        if (verified.status !== IMAGE_CHECK_STATUS.EXACT_LOADED) {
+          throw new Error('The proposed image did not pass the live image check (' + verified.status + ').')
+        }
+        await saveCatalogueOverride({
+          form: {
+            card_number: record.cardNumber, name: record.name || record.cardNumber,
+            language: language === 'jp' ? 'Japanese' : language === 'cn' ? 'Chinese (CN)' : 'English',
+            set_code: record.setCode || '', variant_label: record.variantLabel || record.variant || '',
+            reference_printing_key: record.printingKey || '',
+            reference_image_url: verified.imageUrl || verified.candidateUrl,
+            reference_image_source: 'Administrator-approved missing-image recovery',
+          },
+          userId: user?.id,
+        })
+        imported.push({ ...verified, status: IMAGE_CHECK_STATUS.EXACT_LOADED, referenceCorrected: true })
+      } catch (recoveryError) {
+        failures.push(record.cardNumber + ': ' + (recoveryError.message || 'Could not import image'))
+      }
+      completed += 1
+      setAuditRecoveryProgress((current) => ({ ...current, [language]: { completed, total: eligible.length } }))
+    }
+    if (imported.length) {
+      setAuditSessions((current) => {
+        const session = current[language] || {}
+        const byId = new Map((session.results || []).map((item) => [item.id, item]))
+        imported.forEach((item) => byId.set(item.id, item))
+        return { ...current, [language]: { ...session, results: [...byId.values()] } }
+      })
+      setAuditRecoveryInputs((current) => {
+        const next = { ...current }
+        imported.forEach((item) => delete next[item.id])
+        return next
+      })
+      setSelectedRecoveryIds((current) => ({ ...current, [language]: (current[language] || []).filter((id) => !imported.some((item) => item.id === id)) }))
+    }
+    setMatrixError([
+      imported.length ? imported.length + ' image reference(s) verified and saved for ' + language.toUpperCase() + '.' : '',
+      failures.length ? 'Not imported: ' + failures.join('; ') : '',
+    ].filter(Boolean).join(' '))
+    setAuditRecoveryProgress((current) => ({ ...current, [language]: null }))
   }
 
   const saveDonSet = async (item) => {
@@ -492,13 +562,22 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
                   <p className="muted-copy" role="status">{languageReport.complete ? 'Audit complete for this discovered catalogue feed.' : session.status === 'running' ? 'Audit in progress — results are provisional.' : 'Audit not complete — do not treat these counts as final.'} Confirmed missing: {languageReport.confirmedMissing.length} · No reference: {languageReport.noReference.length} · Uncertain (timeouts/temporary): {languageReport.uncertain.length} · Invalid: {languageReport.invalid.length}</p>
                   <details className="catalogue-health-missing">
                     <summary>Confirmed missing {label} images ({languageReport.confirmedMissing.length})</summary>
-                    {languageReport.confirmedMissing.length ? <div className="catalogue-health-table">
-                      {languageReport.confirmedMissing.map((item) => <div className="catalogue-health-row" key={item.id}>
-                        <strong>{item.setCode || 'Unassigned'} · {item.cardNumber || 'No card number'}</strong>
-                        <span>{item.name || ''} · {item.variantLabel || item.variant || 'Printing not specified'}</span>
-                        <span>{item.printingKey || 'No printing key'} · {item.source || 'No source recorded'}</span>
-                      </div>)}
-                    </div> : <p className="muted-copy">No confirmed missing images recorded in this session.</p>}
+                    {languageReport.confirmedMissing.length ? <>
+                      <p className="muted-copy">Only definitive missing responses are eligible. Paste an exact replacement image URL, select the cards, and import. Each image is checked live before its reference is saved. Timeouts and uncertain checks are excluded.</p>
+                      <div className="catalogue-health-table">
+                        {languageReport.confirmedMissing.map((item) => <div className="catalogue-health-row" key={item.id}>
+                          <label><input aria-label={'Select ' + item.cardNumber + ' for image recovery'} type="checkbox" checked={(selectedRecoveryIds[language] || []).includes(item.id)} onChange={(event) => setSelectedRecoveryIds((current) => ({ ...current, [language]: event.target.checked ? [...(current[language] || []), item.id] : (current[language] || []).filter((id) => id !== item.id) }))} /> Select</label>
+                          <strong>{item.setCode || 'Unassigned'} · {item.cardNumber}</strong>
+                          <span>{item.name || ''} · {item.variantLabel || item.variant || 'Printing not specified'}</span>
+                          <span>{item.printingKey || 'No printing key'} · {item.source || 'No source recorded'}</span>
+                          <input type="url" aria-label={'Replacement image URL for ' + item.cardNumber} placeholder="Paste exact image URL (HTTPS)" value={auditRecoveryInputs[item.id] || ''} onChange={(event) => setAuditRecoveryInputs((current) => ({ ...current, [item.id]: event.target.value }))} />
+                        </div>)}
+                      </div>
+                      {!imageRecoveryImportEnabled && <p className="muted-copy" role="status">Import is locked unless this is a preview build connected to the dedicated Testing Supabase project and VITE_ENABLE_IMAGE_RECOVERY_IMPORT=true. Production builds can never enable this recovery import.</p>}
+                      <button className="button button--outline" type="button" disabled={!imageRecoveryImportEnabled || !!auditRecoveryProgress[language] || !(selectedRecoveryIds[language] || []).some((id) => languageReport.confirmedMissing.some((item) => item.id === id && String(auditRecoveryInputs[item.id] || '').trim()))} onClick={() => importConfirmedMissingImages(language, languageReport.confirmedMissing)}>
+                        {auditRecoveryProgress[language] ? 'Verifying and importing ' + auditRecoveryProgress[language].completed + '/' + auditRecoveryProgress[language].total + '…' : 'Import verified missing images (' + (selectedRecoveryIds[language] || []).length + ')'}
+                      </button>
+                    </> : <p className="muted-copy">No confirmed missing images recorded in this session.</p>}
                   </details>
                   <div className="catalogue-reference-actions">
                     {[

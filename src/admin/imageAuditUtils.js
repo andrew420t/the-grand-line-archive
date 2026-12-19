@@ -324,3 +324,12 @@ export async function runResumableCatalogueAudit(records, {
   flushProgress()
   return { language, total: queue.length, completed, results: [...results.values()] }
 }
+
+
+/** Only a definitive 404/410 for this exact language/printing is eligible for recovery. */
+export function isConfirmedMissingImageRecord(record, language) {
+  const recordLanguage = record?.languageCode || record?.language || ''
+  return recordLanguage === language && ['en', 'jp', 'cn'].includes(language) &&
+    record?.status === IMAGE_CHECK_STATUS.MISSING && Boolean(record?.cardNumber) &&
+    Boolean(record?.printingKey)
+}
