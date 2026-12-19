@@ -15,6 +15,7 @@ import {
   loadImageWithRetry,
   mapWithConcurrency,
 } from '../src/admin/imageAuditUtils.js'
+import { resolveCatalogueImage } from '../src/admin/catalogueImageReference.js'
 
 test('classifies missing, temporary, timeout, invalid and successful image responses separately', () => {
   assert.equal(classifyImageResponse({ status: 404 }), IMAGE_CHECK_STATUS.MISSING)
@@ -405,4 +406,25 @@ test('language report separates confirmed missing from uncertain and incomplete 
   assert.equal(report.uncertain.length, 2)
   assert.equal(report.noReference.length, 1)
   assert.equal(report.counts[IMAGE_CHECK_STATUS.MISSING], 1)
+})
+
+
+test('catalogue resolver preserves exact, alternate and base candidate descriptors for automatic audit', () => {
+  const exact = { key: 'printing-exact', card_key: 'card-1', site: 'en', image_url: '' }
+  const alternate = { key: 'printing-alt', card_key: 'card-1', site: 'en', image_url: '' }
+  const locatorsByPrinting = new Map([
+    ['printing-exact:en', { image_id: 'OP01-001_p1' }],
+    ['printing-alt:en', { image_id: 'OP01-001_p2' }],
+  ])
+  const resolved = resolveCatalogueImage({
+    printing: exact,
+    index: { locatorsByPrinting },
+    printings: [exact, alternate],
+    language: 'en',
+    cardNumber: 'OP01-001',
+  })
+  assert.ok(Array.isArray(resolved.imageCandidates))
+  assert.ok(resolved.imageCandidates.some((item) => item.kind === 'exact' && item.printingKey === 'printing-exact'))
+  assert.ok(resolved.imageCandidates.some((item) => item.kind === 'alternative' && item.printingKey === 'printing-alt'))
+  assert.ok(resolved.imageCandidates.some((item) => item.kind === 'base-fallback'))
 })
