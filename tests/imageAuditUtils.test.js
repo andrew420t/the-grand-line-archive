@@ -473,6 +473,6 @@ test('fast primary audit checks only the displayed image and leaves alternatives
     },
   })
   assert.equal(result.status, IMAGE_CHECK_STATUS.EXACT_LOADED)
-  assert.deepEqual(requested, ['/ _never'.replace(' ', '')].slice(1).concat('/_card-image/bandai/en/OP01-001_p1.png'))
+  assert.deepEqual(requested, ['/_card-image/bandai/en/OP01-001_p1.png'])
   assert.equal(result.candidateResults.length, 1)
 })
