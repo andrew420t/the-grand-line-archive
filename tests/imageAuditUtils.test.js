@@ -476,3 +476,55 @@ test('fast primary audit checks only the displayed image and leaves alternatives
   assert.deepEqual(requested, ['/_card-image/bandai/en/OP01-001_p1.png'])
   assert.equal(result.candidateResults.length, 1)
 })
+
+
+test('uses lightweight HEAD probes for the same-origin Bandai image proxy', async () => {
+  let method
+  const result = await loadImageWithRetry('/_card-image/bandai/en/OP01-001.png', {
+    attempts: 1,
+    fetchImpl: async (_url, options) => {
+      method = options.method
+      return new Response(null, { status: 200, headers: { 'content-type': 'image/png' } })
+    },
+  })
+  assert.equal(method, 'HEAD')
+  assert.equal(result.status, IMAGE_CHECK_STATUS.EXACT_LOADED)
+})
+
+test('adaptive audit isolates a rejected card and completes the remaining queue', async () => {
+  const records = [
+    { id: 'one', printingKey: 'one', languageCode: 'en', setCode: 'OP-01' },
+    { id: 'two', printingKey: 'two', languageCode: 'en', setCode: 'OP-01' },
+    { id: 'three', printingKey: 'three', languageCode: 'en', setCode: 'OP-01' },
+  ]
+  const run = await runResumableCatalogueAudit(records, {
+    language: 'en', concurrency: 6, minConcurrency: 2, maxConcurrency: 6,
+    progressEvery: 1,
+    auditRecord: async (record) => {
+      if (record.id === 'two') throw new Error('simulated network failure')
+      return { ...record, status: IMAGE_CHECK_STATUS.EXACT_LOADED }
+    },
+  })
+  assert.equal(run.completed, 3)
+  assert.equal(run.results.length, 3)
+  assert.equal(run.results.find((item) => item.id === 'two').status, IMAGE_CHECK_STATUS.TEMPORARY_FAILURE)
+  assert.equal(run.results.filter((item) => item.status === IMAGE_CHECK_STATUS.EXACT_LOADED).length, 2)
+  assert.ok(run.concurrency >= 2 && run.concurrency <= 6)
+})
+
+test('adaptive audit backs off after transient failures without classifying them as missing', async () => {
+  const records = Array.from({ length: 8 }, (_, index) => ({
+    id: 'record-' + index, printingKey: 'print-' + index, languageCode: 'en', setCode: 'OP-01',
+  }))
+  let reportedConcurrency = 8
+  const run = await runResumableCatalogueAudit(records, {
+    language: 'en', concurrency: 8, minConcurrency: 2, maxConcurrency: 8,
+    progressEvery: 1,
+    onBatch: (_batch, progress) => { reportedConcurrency = progress.concurrency },
+    auditRecord: async (record) => ({ ...record, status: IMAGE_CHECK_STATUS.TIMEOUT }),
+  })
+  assert.equal(run.completed, records.length)
+  assert.ok(reportedConcurrency < 8)
+  assert.ok(run.results.every((item) => item.status === IMAGE_CHECK_STATUS.TIMEOUT))
+  assert.ok(run.results.every((item) => item.status !== IMAGE_CHECK_STATUS.MISSING))
+})
