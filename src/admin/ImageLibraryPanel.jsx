@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { hasSupabaseConfig, isPreviewBuild } from '../lib/supabase.js'
 import { Check, ImagePlus, PackagePlus, RefreshCw, ShieldAlert, Trash2, Upload } from 'lucide-react'
 import { deleteLibraryPhoto, listLibraryPhotos, uploadLibraryPhotos } from './productStorage'
 import { getCatalogueCoverageReport, getCatalogueImageAuditInventory, getCatalogueImageGallery, saveCatalogueOverride, saveDonCardSetOverride } from './cardCatalogue'
@@ -17,7 +18,7 @@ const DON_SET_OPTIONS = [
 
 export default function ImageLibraryPanel({ user, onAddCard }) {
   // Recovery writes are opt-in and must only be enabled in a Testing-Supabase preview environment.
-  const imageRecoveryImportEnabled = import.meta.env.VITE_ENABLE_IMAGE_RECOVERY_IMPORT === 'true'
+  const imageRecoveryImportEnabled = isPreviewBuild && hasSupabaseConfig && import.meta.env.VITE_ENABLE_IMAGE_RECOVERY_IMPORT === 'true'
   const inputRef = useRef(null)
   const uploadLock = useRef(false)
   const deleteLock = useRef(false)
@@ -572,7 +573,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
                           <input type="url" aria-label={'Replacement image URL for ' + item.cardNumber} placeholder="Paste exact image URL (HTTPS)" value={auditRecoveryInputs[item.id] || ''} onChange={(event) => setAuditRecoveryInputs((current) => ({ ...current, [item.id]: event.target.value }))} />
                         </div>)}
                       </div>
-                      {!imageRecoveryImportEnabled && <p className="muted-copy" role="status">Import is locked until this preview is configured with Testing Supabase and VITE_ENABLE_IMAGE_RECOVERY_IMPORT=true. Production writes are not enabled by default.</p>}
+                      {!imageRecoveryImportEnabled && <p className="muted-copy" role="status">Import is locked unless this is a preview build connected to the dedicated Testing Supabase project and VITE_ENABLE_IMAGE_RECOVERY_IMPORT=true. Production builds can never enable this recovery import.</p>}
                       <button className="button button--outline" type="button" disabled={!imageRecoveryImportEnabled || !!auditRecoveryProgress[language] || !(selectedRecoveryIds[language] || []).some((id) => languageReport.confirmedMissing.some((item) => item.id === id && String(auditRecoveryInputs[item.id] || '').trim()))} onClick={() => importConfirmedMissingImages(language, languageReport.confirmedMissing)}>
                         {auditRecoveryProgress[language] ? 'Verifying and importing ' + auditRecoveryProgress[language].completed + '/' + auditRecoveryProgress[language].total + '…' : 'Import verified missing images (' + (selectedRecoveryIds[language] || []).length + ')'}
                       </button>
