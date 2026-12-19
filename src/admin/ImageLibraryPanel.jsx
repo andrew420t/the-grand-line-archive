@@ -584,6 +584,20 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
         <section className="catalogue-health-panel">
           <div className="photo-studio__heading"><div><p className="eyebrow">CARD HEALTH · V2</p><h3>Fast, adaptive catalogue scan</h3></div></div>
           <p className="muted-copy">Choose one language or scan all three. The scanner starts with a safe request rate, increases speed when sources are healthy, and backs off automatically when they struggle. Same-origin Bandai images use lightweight HEAD checks; external image sources keep GET compatibility. Timeouts stay unresolved — they are never counted as missing.</p>
+          <section className="catalogue-health-unassigned" aria-labelledby="catalogue-image-recovery-guide">
+            <h4 id="catalogue-image-recovery-guide">Card image recovery guide</h4>
+            <p className="muted-copy">Follow these steps in order to find the right artwork, attach it to the correct card printing, and verify that it appears in the catalogue.</p>
+            <ol className="catalogue-health-guide__steps">
+              <li><strong>Step 1 — Run the audit.</strong> Choose English, Japanese or Chinese, or scan all languages. Let the selected scan finish before treating its results as final.</li>
+              <li><strong>Step 2 — Review the results.</strong> Open the confirmed-missing list. Keep timeouts and temporary failures separate; retry those later because they do not prove an image is missing. Check the no-reference and invalid-reference lists separately too.</li>
+              <li><strong>Step 3 — Find possible images.</strong> Select “Find possible images” for the confirmed-missing cards. Review the candidates returned from the existing catalogue sources before looking for a new source.</li>
+              <li><strong>Step 4 — Match the exact card.</strong> Check the card number, language, set, rarity, card type and printing or variant. Do not use artwork for a different language, set or parallel printing just because the character looks the same.</li>
+              <li><strong>Step 5 — Preview and verify.</strong> Open the candidate image. Confirm that it is the correct full card artwork, that it loads, and that its source is suitable. Prefer official or already-approved catalogue sources and record the source where possible.</li>
+              <li><strong>Step 6 — Import the image reference.</strong> Select only the verified card, enter or use its exact image URL, then choose “Save verified image references”. The save must remain disabled unless the approved recovery-import environment is enabled; do not bypass that safeguard or write to Production Supabase without separate approval.</li>
+              <li><strong>Step 7 — Check the result.</strong> Re-run the image check for the repaired card and confirm that the exact image loads and is associated with the intended printing. A saved URL alone is not proof of a successful repair.</li>
+              <li><strong>Step 8 — Finish the recovery list.</strong> Leave any unverified card unresolved, note why it could not be matched, and retry temporary failures separately. Never mark an uncertain result as missing or import a guessed image.</li>
+            </ol>
+          </section>
           <div className="catalogue-reference-actions"><button className="button button--gold" type="button" disabled={matrixRunning} onClick={runAllLanguageAudits}>{matrixRunning ? 'Scanning catalogue…' : 'Scan all three languages'}</button></div>
           <div className="catalogue-health-unassigned">
             <h4>Or scan one language</h4>
