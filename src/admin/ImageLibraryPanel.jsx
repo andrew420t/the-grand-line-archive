@@ -23,6 +23,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
   const referenceRequestId = useRef(0)
   const matrixCheckLock = useRef({ en: false, jp: false })
   const auditPauseState = useRef({ en: false, jp: false })
+  const retryLock = useRef({ en: false, jp: false })
   const donSetSaveLock = useRef(false)
   const [files, setFiles] = useState([])
   const [filesRestored, setFilesRestored] = useState(false)
@@ -59,6 +60,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
   const [referenceImageIndexes, setReferenceImageIndexes] = useState({})
   const [matrixRunning, setMatrixRunning] = useState(false)
   const [selectedAuditIds, setSelectedAuditIds] = useState({ en: [], jp: [] })
+  const [auditRetryProgress, setAuditRetryProgress] = useState({ en: null, jp: null })
   const [auditCorrectionInputs, setAuditCorrectionInputs] = useState({})
   const [auditFilters, setAuditFilters] = useState({ en: {}, jp: {} })
   const [auditSessions, setAuditSessions] = useState(() => {
@@ -269,18 +271,45 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
   }
 
   const retryAuditRecords = async (language, records) => {
+    if (retryLock.current[language]) return
     const retryable = records.filter((item) => [
-      IMAGE_CHECK_STATUS.TEMPORARY_FAILURE, IMAGE_CHECK_STATUS.TIMEOUT, ...(item.referenceCorrected ? [IMAGE_CHECK_STATUS.INVALID_URL] : []),
+      IMAGE_CHECK_STATUS.TEMPORARY_FAILURE, IMAGE_CHECK_STATUS.TIMEOUT,
+      ...(item.referenceCorrected ? [IMAGE_CHECK_STATUS.INVALID_URL] : []),
     ].includes(item.status))
-    for (const record of retryable) {
-      const refreshed = await auditCatalogueImageRecord(record, { language, attempts: 2, timeoutMs: 10000, retryDelayMs: 400 })
-      setAuditSessions((current) => {
-        const session = current[language] || {}
-        const results = (session.results || []).map((item) => item.id === refreshed.id ? refreshed : item)
-        return { ...current, [language]: { ...session, results, retryCount: results.reduce((sum, item) => sum + (item.retryCount || 0), 0) } }
-      })
+    if (!retryable.length) return
+    retryLock.current[language] = true
+    let cursor = 0
+    let completed = 0
+    setMatrixError('')
+    setAuditRetryProgress((current) => ({ ...current, [language]: { completed: 0, total: retryable.length } }))
+    const worker = async () => {
+      while (cursor < retryable.length) {
+        const record = retryable[cursor++]
+        let refreshed
+        try {
+          // A retry is deliberately more patient than the fast first pass.
+          refreshed = await auditCatalogueImageRecord(record, { language, attempts: 2, timeoutMs: 12000, retryDelayMs: 500 })
+        } catch (retryError) {
+          refreshed = { ...record, status: IMAGE_CHECK_STATUS.TEMPORARY_FAILURE, diagnostic: retryError.message || 'Retry request failed' }
+        }
+        setAuditSessions((current) => {
+          const session = current[language] || {}
+          const results = (session.results || []).map((item) => item.id === refreshed.id ? refreshed : item)
+          return { ...current, [language]: { ...session, results, retryCount: results.reduce((sum, item) => sum + (item.retryCount || 0), 0) } }
+        })
+        completed += 1
+        setAuditRetryProgress((current) => ({ ...current, [language]: { completed, total: retryable.length } }))
+      }
     }
-    setSelectedAuditIds((current) => ({ ...current, [language]: [] }))
+    try {
+      // Bounded retry concurrency avoids serial multi-hour retries and avoids
+      // overwhelming the image proxy when many first-pass requests timed out.
+      await Promise.all(Array.from({ length: Math.min(8, retryable.length) }, worker))
+      setSelectedAuditIds((current) => ({ ...current, [language]: [] }))
+    } finally {
+      retryLock.current[language] = false
+      setAuditRetryProgress((current) => ({ ...current, [language]: null }))
+    }
   }
 
   const correctAndRetryAuditRecord = async (language, record) => {
@@ -483,8 +512,9 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
                       </> : <button className="button button--outline" type="button" onClick={() => retryAuditRecords(language, [item])}>Retry</button>}
                     </div>)}
                   </div>
-                  <button className="button button--outline" type="button" disabled={!(selectedAuditIds[language] || []).length} onClick={() => retryAuditRecords(language, (session.results || []).filter((item) => (selectedAuditIds[language] || []).includes(item.id)))}>Retry selected ({(selectedAuditIds[language] || []).length})</button>
-                  <button className="button button--outline" type="button" onClick={() => retryAuditRecords(language, (session.results || []).filter((item) => [IMAGE_CHECK_STATUS.TEMPORARY_FAILURE, IMAGE_CHECK_STATUS.TIMEOUT].includes(item.status)))}>Retry all temporary failures and timeouts</button>
+                  {auditRetryProgress[language] && <p className="muted-copy" role="status">Retrying {auditRetryProgress[language].completed}/{auditRetryProgress[language].total} uncertain image checks…</p>}
+                  <button className="button button--outline" type="button" disabled={!!auditRetryProgress[language] || !(selectedAuditIds[language] || []).length} onClick={() => retryAuditRecords(language, (session.results || []).filter((item) => (selectedAuditIds[language] || []).includes(item.id)))}>Retry selected ({(selectedAuditIds[language] || []).length})</button>
+                  <button className="button button--outline" type="button" disabled={!!auditRetryProgress[language] || !(session.results || []).some((item) => [IMAGE_CHECK_STATUS.TEMPORARY_FAILURE, IMAGE_CHECK_STATUS.TIMEOUT].includes(item.status))} onClick={() => retryAuditRecords(language, (session.results || []).filter((item) => [IMAGE_CHECK_STATUS.TEMPORARY_FAILURE, IMAGE_CHECK_STATUS.TIMEOUT].includes(item.status)))}>Retry all temporary failures and timeouts</button>
                   <div className="catalogue-reference-actions">
                     <button className="button button--outline" type="button" disabled={matrixRunning} onClick={() => runReferenceMatrixCheck(language)}>{session.results?.length ? 'Restart ' + label : 'Start ' + label}</button>
                     {session.status === 'running' && <button className="button button--outline" type="button" onClick={() => pauseReferenceAudit(language)}>Pause</button>}
