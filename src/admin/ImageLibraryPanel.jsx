@@ -16,6 +16,8 @@ const DON_SET_OPTIONS = [
 ]
 
 export default function ImageLibraryPanel({ user, onAddCard }) {
+  // Recovery writes are opt-in and must only be enabled in a Testing-Supabase preview environment.
+  const imageRecoveryImportEnabled = import.meta.env.VITE_ENABLE_IMAGE_RECOVERY_IMPORT === 'true'
   const inputRef = useRef(null)
   const uploadLock = useRef(false)
   const deleteLock = useRef(false)
@@ -356,6 +358,10 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
   }
 
   const importConfirmedMissingImages = async (language, records) => {
+    if (!imageRecoveryImportEnabled) {
+      setMatrixError('Image recovery import is disabled until the preview is explicitly configured for Testing Supabase.')
+      return
+    }
     const selectedIds = new Set(selectedRecoveryIds[language] || [])
     const eligible = records.filter((item) =>
       selectedIds.has(item.id) && isConfirmedMissingImageRecord(item, language) &&
@@ -566,7 +572,8 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
                           <input type="url" aria-label={'Replacement image URL for ' + item.cardNumber} placeholder="Paste exact image URL (HTTPS)" value={auditRecoveryInputs[item.id] || ''} onChange={(event) => setAuditRecoveryInputs((current) => ({ ...current, [item.id]: event.target.value }))} />
                         </div>)}
                       </div>
-                      <button className="button button--outline" type="button" disabled={!!auditRecoveryProgress[language] || !(selectedRecoveryIds[language] || []).some((id) => languageReport.confirmedMissing.some((item) => item.id === id && String(auditRecoveryInputs[item.id] || '').trim()))} onClick={() => importConfirmedMissingImages(language, languageReport.confirmedMissing)}>
+                      {!imageRecoveryImportEnabled && <p className="muted-copy" role="status">Import is locked until this preview is configured with Testing Supabase and VITE_ENABLE_IMAGE_RECOVERY_IMPORT=true. Production writes are not enabled by default.</p>}
+                      <button className="button button--outline" type="button" disabled={!imageRecoveryImportEnabled || !!auditRecoveryProgress[language] || !(selectedRecoveryIds[language] || []).some((id) => languageReport.confirmedMissing.some((item) => item.id === id && String(auditRecoveryInputs[item.id] || '').trim()))} onClick={() => importConfirmedMissingImages(language, languageReport.confirmedMissing)}>
                         {auditRecoveryProgress[language] ? 'Verifying and importing ' + auditRecoveryProgress[language].completed + '/' + auditRecoveryProgress[language].total + '…' : 'Import verified missing images (' + (selectedRecoveryIds[language] || []).length + ')'}
                       </button>
                     </> : <p className="muted-copy">No confirmed missing images recorded in this session.</p>}
