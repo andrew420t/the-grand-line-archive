@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { hasSupabaseConfig, isPreviewBuild } from '../lib/supabase.js'
 import { Check, ImagePlus, PackagePlus, RefreshCw, ShieldAlert, Trash2, Upload } from 'lucide-react'
+import './image-library-mobile.css'
 import { deleteLibraryPhoto, listLibraryPhotos, uploadLibraryPhotos } from './productStorage'
 import { getCatalogueCoverageReport, getCatalogueImageAuditInventory, getCatalogueImageGallery, saveCatalogueOverride, saveDonCardSetOverride } from './cardCatalogue'
 import { loadAdminLibraryFileDraft, saveAdminLibraryFileDraft } from './adminDraftStorage'
@@ -588,14 +589,14 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
             <h4 id="catalogue-image-recovery-guide">Card image recovery guide</h4>
             <p className="muted-copy">Follow these steps in order to find the right artwork, attach it to the correct card printing, and verify that it appears in the catalogue.</p>
             <ol className="catalogue-health-guide__steps">
-              <li><strong>Step 1 — Run the audit.</strong> Choose English, Japanese or Chinese, or scan all languages. Let the selected scan finish before treating its results as final.</li>
-              <li><strong>Step 2 — Review the results.</strong> Open the confirmed-missing list. Keep timeouts and temporary failures separate; retry those later because they do not prove an image is missing. Check the no-reference and invalid-reference lists separately too.</li>
-              <li><strong>Step 3 — Find possible images.</strong> Select “Find possible images” for the confirmed-missing cards. Review the candidates returned from the existing catalogue sources before looking for a new source.</li>
-              <li><strong>Step 4 — Match the exact card.</strong> Check the card number, language, set, rarity, card type and printing or variant. Do not use artwork for a different language, set or parallel printing just because the character looks the same.</li>
-              <li><strong>Step 5 — Preview and verify.</strong> Open the candidate image. Confirm that it is the correct full card artwork, that it loads, and that its source is suitable. Prefer official or already-approved catalogue sources and record the source where possible.</li>
-              <li><strong>Step 6 — Import the image reference.</strong> Select only the verified card, enter or use its exact image URL, then choose “Save verified image references”. The save must remain disabled unless the approved recovery-import environment is enabled; do not bypass that safeguard or write to Production Supabase without separate approval.</li>
-              <li><strong>Step 7 — Check the result.</strong> Re-run the image check for the repaired card and confirm that the exact image loads and is associated with the intended printing. A saved URL alone is not proof of a successful repair.</li>
-              <li><strong>Step 8 — Finish the recovery list.</strong> Leave any unverified card unresolved, note why it could not be matched, and retry temporary failures separately. Never mark an uncertain result as missing or import a guessed image.</li>
+              <li><strong>1. Choose the language.</strong> In “Or scan one language”, tap <strong>Scan English</strong>, <strong>Scan Japanese</strong> or <strong>Scan Chinese</strong>. Only use “Scan all three languages” if you want to check every language. Wait until that language says <strong>complete</strong>. A paused or running scan is not a final result.</li>
+              <li><strong>2. Open the missing-card list.</strong> In that language’s results, tap <strong>Confirmed missing [language] images</strong> to expand the list. Do not use the timeout or temporary-failure rows as missing cards.</li>
+              <li><strong>3. Search for image candidates.</strong> Inside the expanded list, tap <strong>Find possible images</strong>. Wait for the check to finish. Any candidates found appear underneath the matching card. Tap <strong>Open image</strong> to inspect a candidate.</li>
+              <li><strong>4. If no candidate is right, find the image yourself.</strong> Open Bandai’s official card list using the link in the Card Reference Library, search for the exact card number, and check the language and printing. On iPhone, press and hold the correct card image and choose <strong>Copy</strong> or <strong>Copy Image Address</strong> if Safari offers it. Only use a trustworthy image source.</li>
+              <li><strong>5. Select and enter the image.</strong> Return to the missing-card row. Tick <strong>Select</strong> for that card, then paste the image’s direct HTTPS address into <strong>Paste exact image URL (HTTPS)</strong>. Check the card number, language, set and parallel/variant again before saving.</li>
+              <li><strong>6. Save only when the save button is enabled.</strong> Tap <strong>Save verified image references</strong>. The site checks the image before saving it to the exact printing. If the button is disabled and the page says saving is disabled on the live site, that is an intentional safety restriction—not an error. Do not try to bypass it.</li>
+              <li><strong>7. Confirm the repair.</strong> Re-run the image check for the card. Make sure the exact artwork loads against the intended printing. If it does not pass, leave it unresolved and do not count it as repaired.</li>
+              <li><strong>8. Retry uncertain checks separately.</strong> Use <strong>Retry all temporary failures and timeouts</strong> for timeouts and temporary errors. Never treat those as missing images or paste a guessed image.</li>
             </ol>
           </section>
           <div className="catalogue-reference-actions"><button className="button button--gold" type="button" disabled={matrixRunning} onClick={runAllLanguageAudits}>{matrixRunning ? 'Scanning catalogue…' : 'Scan all three languages'}</button></div>
