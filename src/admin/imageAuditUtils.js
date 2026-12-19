@@ -78,7 +78,9 @@ export async function loadImageWithRetry(url, {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), timeoutMs)
     try {
-      // The same-origin Bandai image Worker supports HEAD, so probe headers without transferring artwork bytes. External sources retain GET compatibility.\n      const probeMethod = url.startsWith('/_card-image/') ? 'HEAD' : 'GET'\n      const response = await fetchImpl(url, { method: probeMethod, signal: controller.signal, mode: 'cors', cache: 'no-cache' })
+      // The same-origin Bandai image Worker supports HEAD, so probe headers without transferring artwork bytes. External sources retain GET compatibility.
+      const probeMethod = url.startsWith('/_card-image/') ? 'HEAD' : 'GET'
+      const response = await fetchImpl(url, { method: probeMethod, signal: controller.signal, mode: 'cors', cache: 'no-cache' })
       const contentType = response.headers?.get?.('content-type') || ''
       lastHttpStatus = response.status
       // The audit only needs response headers; downloading full card artwork wastes bandwidth.
