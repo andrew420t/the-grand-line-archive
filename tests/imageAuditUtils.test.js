@@ -428,3 +428,28 @@ test('catalogue resolver preserves exact, alternate and base candidate descripto
   assert.ok(resolved.imageCandidates.some((item) => item.kind === 'alternative' && item.printingKey === 'printing-alt'))
   assert.ok(resolved.imageCandidates.some((item) => item.kind === 'base-fallback'))
 })
+
+
+test('does not accept an exact candidate without the audited printing key', async () => {
+  let calls = 0
+  const result = await auditCatalogueImageRecord({
+    id: 'printing-with-key',
+    printingKey: 'printing-1',
+    cardKey: 'card-1',
+    cardNumber: 'OP01-001',
+    languageCode: 'en',
+    imageCandidates: [{
+      url: '/_card-image/bandai/en/OP01-001_p1.png',
+      kind: 'exact',
+      language: 'en',
+      cardKey: 'card-1',
+      cardNumber: 'OP01-001',
+    }],
+  }, {
+    language: 'en',
+    fetchImpl: async () => { calls += 1; throw new Error('must not fetch an unverified exact printing') },
+  })
+  assert.equal(result.status, IMAGE_CHECK_STATUS.INVALID_URL)
+  assert.equal(result.diagnostic, 'candidate-language-or-identity-unverified')
+  assert.equal(calls, 0)
+})
