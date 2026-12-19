@@ -9,6 +9,7 @@ import {
   dedupeCatalogueAuditRecords,
   buildImageAuditSummary,
   buildImageAuditLanguageReport,
+  isConfirmedMissingImageRecord,
   classifyImageResponse,
   dedupeImageCandidates,
   loadImageWithRetry,
