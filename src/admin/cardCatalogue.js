@@ -1008,7 +1008,7 @@ export async function getCatalogueImageGallery({
  * inventory; missing catalogue rows still require independent checklists.
  */
 export async function getCatalogueImageAuditInventory(language) {
-  if (!['en', 'jp'].includes(language)) throw new Error('Choose English (en) or Japanese (jp) for a catalogue image audit.')
+  if (!['en', 'jp', 'cn'].includes(language)) throw new Error('Choose English (en), Japanese (jp), or Chinese (cn) for a catalogue image audit.')
   const pageSize = 120
   const records = []
   let offset = 0
@@ -1031,7 +1031,7 @@ export async function getCatalogueImageAuditInventory(language) {
     total: unique.size,
     discoveredAt: new Date().toISOString(),
     inventoryStatus: 'discovered-feed-not-authoritative',
-    scope: 'Every available gallery catalogue entry for this language, including entries without image references and supplemental OP-18 printings.',
+    scope: 'Every available gallery catalogue entry for this language, including entries without image references and supplemental OP-18 printings. This is discovered-feed coverage, not proof of complete official set inventory.',
   }
 }
 
