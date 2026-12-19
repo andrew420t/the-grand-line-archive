@@ -33,6 +33,24 @@ export function buildImageAuditSummary(results = [], expectedTotal = results.len
   return { expectedTotal, checked: results.length, remaining: Math.max(0, expectedTotal - results.length), counts }
 }
 
+
+/** Build a language-scoped report; incomplete sessions are never final. */
+export function buildImageAuditLanguageReport(language, session = {}) {
+  const results = Array.isArray(session.results) ? session.results : []
+  const summary = buildImageAuditSummary(results, Number(session.total) || 0)
+  const complete = session.status === 'complete' && summary.remaining === 0 &&
+    results.every((item) => item.status && item.status !== IMAGE_CHECK_STATUS.UNCHECKED)
+  return {
+    language, status: session.status || 'idle', complete,
+    total: summary.expectedTotal, checked: summary.checked, remaining: summary.remaining,
+    counts: summary.counts,
+    confirmedMissing: results.filter((item) => item.status === IMAGE_CHECK_STATUS.MISSING),
+    noReference: results.filter((item) => item.status === IMAGE_CHECK_STATUS.NO_REFERENCE),
+    uncertain: results.filter((item) => [IMAGE_CHECK_STATUS.TIMEOUT, IMAGE_CHECK_STATUS.TEMPORARY_FAILURE].includes(item.status)),
+    invalid: results.filter((item) => item.status === IMAGE_CHECK_STATUS.INVALID_URL),
+  }
+}
+
 export function dedupeImageCandidates(candidates = []) {
   return [...new Set(candidates.filter((candidate) => typeof candidate === 'string' && candidate.trim()))]
 }
@@ -109,13 +127,13 @@ export async function mapWithConcurrency(items, concurrency, worker) {
  */
 export function buildCatalogueImageCandidates(record) {
   const language = record?.languageCode || record?.language || ''
-  if (!['en', 'jp'].includes(language)) return []
+  if (!['en', 'jp', 'cn'].includes(language)) return []
   const candidates = []
   const add = (descriptor) => {
     const url = typeof descriptor === 'string' ? descriptor : descriptor?.url
     const kind = typeof descriptor === 'string' ? '' : descriptor?.kind
     const declaredLanguage = typeof descriptor === 'string' ? '' : descriptor?.language
-    const proxyLanguage = String(url || '').match(/^\/_card-image\/(?:bandai|external)\/(en|jp)\//i)?.[1]?.toLowerCase() || ''
+    const proxyLanguage = String(url || '').match(/^\/_card-image\/(?:bandai|external)\/(en|jp|cn)\//i)?.[1]?.toLowerCase() || ''
     const candidateLanguage = declaredLanguage || proxyLanguage
     if (typeof url !== 'string' || !url.trim()) return
     if (!['exact', 'alternative', 'base-fallback'].includes(kind)) return
@@ -153,11 +171,11 @@ export function buildCatalogueImageCandidates(record) {
     add({ url: record.imageUrl, kind: 'exact', language, printingKey: record.printingKey, cardKey: record.cardKey, cardNumber: record.cardNumber, source: record.source })
   }
   if (record?.usesBaseImageFallback && record?.imageUrl) {
-    const proxyLanguage = String(record.imageUrl).match(/^\/_card-image\/(?:bandai|external)\/(en|jp)\//i)?.[1]?.toLowerCase() || ''
+    const proxyLanguage = String(record.imageUrl).match(/^\/_card-image\/(?:bandai|external)\/(en|jp|cn)\//i)?.[1]?.toLowerCase() || ''
     add({ url: record.imageUrl, kind: 'base-fallback', language: proxyLanguage, cardKey: record.cardKey, cardNumber: record.cardNumber, source: record.source })
   }
   if (record?.usesAlternateOfficialFallback && record?.imageUrl) {
-    const proxyLanguage = String(record.imageUrl).match(/^\/_card-image\/(?:bandai|external)\/(en|jp)\//i)?.[1]?.toLowerCase() || ''
+    const proxyLanguage = String(record.imageUrl).match(/^\/_card-image\/(?:bandai|external)\/(en|jp|cn)\//i)?.[1]?.toLowerCase() || ''
     add({ url: record.imageUrl, kind: 'alternative', language: proxyLanguage, cardKey: record.cardKey, cardNumber: record.cardNumber, source: record.source })
   }
   return candidates.map(({ identity: _identity, ...candidate }) => candidate)
@@ -171,7 +189,7 @@ export function buildCatalogueImageCandidates(record) {
 export function createCorrectedImageAuditRecord(record, correctedUrl, language) {
   const recordLanguage = record?.languageCode || record?.language || ''
   const url = String(correctedUrl || '').trim()
-  if (!['en', 'jp'].includes(language) || recordLanguage !== language) {
+  if (!['en', 'jp', 'cn'].includes(language) || recordLanguage !== language) {
     throw new Error('The corrected image language must match the audited record.')
   }
   if (!url || (!url.startsWith('https://') && !url.startsWith('/_card-image/')) || url.startsWith('//')) {
@@ -211,7 +229,7 @@ export async function auditCatalogueImageRecord(record, {
 } = {}) {
   const recordLanguage = record?.languageCode || record?.language || ''
   const checkedAt = () => new Date().toISOString()
-  if (!['en', 'jp'].includes(language) || recordLanguage !== language) {
+  if (!['en', 'jp', 'cn'].includes(language) || recordLanguage !== language) {
     return { ...record, status: IMAGE_CHECK_STATUS.INVALID_URL, diagnostic: 'language-mismatch', checkedAt: checkedAt(), candidateResults: [] }
   }
   const candidates = buildCatalogueImageCandidates(record)

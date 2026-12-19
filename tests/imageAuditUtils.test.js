@@ -8,6 +8,7 @@ import {
   runResumableCatalogueAudit,
   dedupeCatalogueAuditRecords,
   buildImageAuditSummary,
+  buildImageAuditLanguageReport,
   classifyImageResponse,
   dedupeImageCandidates,
   loadImageWithRetry,
@@ -359,4 +360,38 @@ test('audit retains seller photo references without mutating seller-owned fields
   assert.equal(record.sellerUploadQueueId, before.sellerUploadQueueId)
   assert.equal(result.sellerPhotoUrl, before.sellerPhotoUrl)
   assert.equal(result.sellerUploadQueueId, before.sellerUploadQueueId)
+})
+
+
+test('supports Chinese candidate auditing and exact-language correction', async () => {
+  const record = {
+    id: 'cn-printing', printingKey: 'cn-print-1', cardNumber: 'OP01-001',
+    languageCode: 'cn', setCode: 'OP-01',
+    imageCandidates: [{ url: '/_card-image/bandai/cn/OP01-001.png', kind: 'exact', language: 'cn', printingKey: 'cn-print-1' }],
+  }
+  const result = await auditCatalogueImageRecord(record, {
+    language: 'cn', attempts: 1,
+    fetchImpl: async () => new Response(new Blob(['image']), { status: 200, headers: { 'content-type': 'image/png' } }),
+  })
+  assert.equal(result.status, IMAGE_CHECK_STATUS.EXACT_LOADED)
+  const corrected = createCorrectedImageAuditRecord({ ...record, status: IMAGE_CHECK_STATUS.INVALID_URL }, 'https://images.example/cn-card.png', 'cn')
+  assert.equal(corrected.languageCode, 'cn')
+  assert.equal(corrected.printingKey, 'cn-print-1')
+  assert.throws(() => createCorrectedImageAuditRecord(record, 'https://images.example/jp-card.png', 'jp'), /language must match/)
+})
+
+test('language report separates confirmed missing from uncertain and incomplete work', () => {
+  const report = buildImageAuditLanguageReport('cn', {
+    status: 'running', total: 4, results: [
+      { id: 'a', status: IMAGE_CHECK_STATUS.MISSING },
+      { id: 'b', status: IMAGE_CHECK_STATUS.TIMEOUT },
+      { id: 'c', status: IMAGE_CHECK_STATUS.TEMPORARY_FAILURE },
+      { id: 'd', status: IMAGE_CHECK_STATUS.NO_REFERENCE },
+    ],
+  })
+  assert.equal(report.complete, false)
+  assert.equal(report.confirmedMissing.length, 1)
+  assert.equal(report.uncertain.length, 2)
+  assert.equal(report.noReference.length, 1)
+  assert.equal(report.counts[IMAGE_CHECK_STATUS.MISSING], 1)
 })

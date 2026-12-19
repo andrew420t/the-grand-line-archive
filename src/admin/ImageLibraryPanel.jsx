@@ -4,7 +4,7 @@ import { deleteLibraryPhoto, listLibraryPhotos, uploadLibraryPhotos } from './pr
 import { getCatalogueCoverageReport, getCatalogueImageAuditInventory, getCatalogueImageGallery, saveCatalogueOverride, saveDonCardSetOverride } from './cardCatalogue'
 import { loadAdminLibraryFileDraft, saveAdminLibraryFileDraft } from './adminDraftStorage'
 import { readPersistentDraft, savePersistentDraft } from './persistentDraftStorage'
-import { auditCatalogueImageRecord, buildImageAuditSummary, createCorrectedImageAuditRecord, IMAGE_CHECK_STATUS, runResumableCatalogueAudit } from './imageAuditUtils.js'
+import { auditCatalogueImageRecord, buildImageAuditSummary, buildImageAuditLanguageReport, createCorrectedImageAuditRecord, IMAGE_CHECK_STATUS, runResumableCatalogueAudit } from './imageAuditUtils.js'
 
 const DON_SET_OPTIONS = [
   ...Array.from({ length: 18 }, (_, index) => 'OP-' + String(index + 1).padStart(2, '0')),
@@ -22,8 +22,8 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
   const imageListRequestId = useRef(0)
   const referenceRequestId = useRef(0)
   const matrixCheckLock = useRef({ en: false, jp: false, cn: false })
-  const auditPauseState = useRef({ en: false, jp: false })
-  const retryLock = useRef({ en: false, jp: false })
+  const auditPauseState = useRef({ en: false, jp: false, cn: false })
+  const retryLock = useRef({ en: false, jp: false, cn: false })
   const donSetSaveLock = useRef(false)
   const [files, setFiles] = useState([])
   const [filesRestored, setFilesRestored] = useState(false)
@@ -335,7 +335,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
       })
       setMatrixError('')
       const refreshed = await auditCatalogueImageRecord(correctedRecord, {
-        language, attempts: 2, timeoutMs: 10000, retryDelayMs: 400,
+        language, attempts: 3, timeoutMs: 12000, retryDelayMs: 500,
       })
       setAuditSessions((current) => {
         const session = current[language] || {}
@@ -473,7 +473,8 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
               {['en', 'jp', 'cn'].map((language) => {
                 const session = auditSessions[language] || {}
                 const label = language === 'en' ? 'English' : language === 'jp' ? 'Japanese' : 'Chinese (CN)'
-                const counts = buildImageAuditSummary(session.results || [], session.total || 0).counts
+                const languageReport = buildImageAuditLanguageReport(language, session)
+                const counts = languageReport.counts
                 const filter = auditFilters[language] || {}
                 const valuesFor = (field) => [...new Set((session.results || []).map((item) => item[field]).filter(Boolean))].sort()
                 const visibleRecords = (session.results || []).filter((item) =>
@@ -488,6 +489,17 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
                   <strong>{label} audit · {session.status || 'idle'}</strong>
                   <p className="muted-copy">{session.completed || 0}/{session.total || 0} completed · {Math.max(0, (session.total || 0) - (session.completed || 0))} remaining · {session.retryCount || 0} retries · last run {session.lastRunAt ? new Date(session.lastRunAt).toLocaleString() : 'never'}</p>
                   <p className="muted-copy">Exact {counts[IMAGE_CHECK_STATUS.EXACT_LOADED] || 0} · Alternative {counts[IMAGE_CHECK_STATUS.ALTERNATIVE_LOADED] || 0} · Base fallback {counts[IMAGE_CHECK_STATUS.BASE_FALLBACK_LOADED] || 0} · Missing {counts[IMAGE_CHECK_STATUS.MISSING] || 0} · Temporary {counts[IMAGE_CHECK_STATUS.TEMPORARY_FAILURE] || 0} · Timeouts {counts[IMAGE_CHECK_STATUS.TIMEOUT] || 0} · Invalid {counts[IMAGE_CHECK_STATUS.INVALID_URL] || 0} · No reference {counts[IMAGE_CHECK_STATUS.NO_REFERENCE] || 0}</p>
+                  <p className="muted-copy" role="status">{languageReport.complete ? 'Audit complete for this discovered catalogue feed.' : session.status === 'running' ? 'Audit in progress — results are provisional.' : 'Audit not complete — do not treat these counts as final.'} Confirmed missing: {languageReport.confirmedMissing.length} · No reference: {languageReport.noReference.length} · Uncertain (timeouts/temporary): {languageReport.uncertain.length} · Invalid: {languageReport.invalid.length}</p>
+                  <details className="catalogue-health-missing">
+                    <summary>Confirmed missing {label} images ({languageReport.confirmedMissing.length})</summary>
+                    {languageReport.confirmedMissing.length ? <div className="catalogue-health-table">
+                      {languageReport.confirmedMissing.map((item) => <div className="catalogue-health-row" key={item.id}>
+                        <strong>{item.setCode || 'Unassigned'} · {item.cardNumber || 'No card number'}</strong>
+                        <span>{item.name || ''} · {item.variantLabel || item.variant || 'Printing not specified'}</span>
+                        <span>{item.printingKey || 'No printing key'} · {item.source || 'No source recorded'}</span>
+                      </div>)}
+                    </div> : <p className="muted-copy">No confirmed missing images recorded in this session.</p>}
+                  </details>
                   <div className="catalogue-reference-actions">
                     {[
                       ['set', 'Set', valuesFor('setCode')],
@@ -510,7 +522,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
                       <span>{item.status}{item.httpStatus ? ' · HTTP ' + item.httpStatus : ''}{item.upstreamStatus ? ' · upstream ' + item.upstreamStatus : ''}</span>
                       {item.status === IMAGE_CHECK_STATUS.INVALID_URL ? <>
                         <input aria-label={`Corrected image URL for ${item.cardNumber || item.id}`} type="url" value={auditCorrectionInputs[item.id] || ''} onChange={(event) => setAuditCorrectionInputs((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="https://… or /_card-image/…" />
-                        <button className="button button--outline" type="button" disabled={!String(auditCorrectionInputs[item.id] || '').trim()} onClick={() => correctAndRetryAuditRecord(language, item)}>Save correction & retry</button>
+                        <button className="button button--outline" type="button" disabled={!String(auditCorrectionInputs[item.id] || '').trim()} onClick={() => correctAndRetryAuditRecord(language, item)}>Approve image reference & save</button>
                       </> : <button className="button button--outline" type="button" onClick={() => retryAuditRecords(language, [item])}>Retry</button>}
                     </div>)}
                   </div>
