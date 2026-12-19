@@ -232,9 +232,9 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
         language,
         // Bounded parallelism: enough throughput for large inventories without
         // flooding the image proxy or browser connection pool.
-        concurrency: 16,
+        concurrency: 24,
         isPaused: () => auditPauseState.current[language],
-        auditRecord: (item, options) => auditCatalogueImageRecord(item, { ...options, attempts: 1, timeoutMs: 5000, retryDelayMs: 250 }),
+        auditRecord: (item, options) => auditCatalogueImageRecord(item, { ...options, attempts: 1, timeoutMs: 2500, retryDelayMs: 0, candidateMode: 'primary' }),
         progressEvery: 25,
         onBatch: (batch, progress) => setAuditSessions((current) => {
           const session = current[language] || {}
@@ -301,7 +301,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
         let refreshed
         try {
           // A retry is deliberately more patient than the fast first pass.
-          refreshed = await auditCatalogueImageRecord(record, { language, attempts: 2, timeoutMs: 12000, retryDelayMs: 500 })
+          refreshed = await auditCatalogueImageRecord(record, { language, attempts: 1, timeoutMs: 3500, retryDelayMs: 0, candidateMode: 'primary' })
         } catch (retryError) {
           refreshed = { ...record, status: IMAGE_CHECK_STATUS.TEMPORARY_FAILURE, diagnostic: retryError.message || 'Retry request failed' }
         }
@@ -317,7 +317,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
     try {
       // Bounded retry concurrency avoids serial multi-hour retries and avoids
       // overwhelming the image proxy when many first-pass requests timed out.
-      await Promise.all(Array.from({ length: Math.min(8, retryable.length) }, worker))
+      await Promise.all(Array.from({ length: Math.min(20, retryable.length) }, worker))
       setSelectedAuditIds((current) => ({ ...current, [language]: [] }))
     } finally {
       retryLock.current[language] = false
