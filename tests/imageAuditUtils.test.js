@@ -387,7 +387,7 @@ test('only definitive missing records with matching language and printing identi
   assert.equal(isConfirmedMissingImageRecord(missing, 'en'), true)
   assert.equal(isConfirmedMissingImageRecord({ ...missing, status: IMAGE_CHECK_STATUS.TIMEOUT }, 'en'), false)
   assert.equal(isConfirmedMissingImageRecord({ ...missing, languageCode: 'jp' }, 'en'), false)
-  assert.equal(isConfirmedMissingImageRecord({ ...missing, printingKey: '', id: '' }, 'en'), false)
+  assert.equal(isConfirmedMissingImageRecord({ ...missing, printingKey: '' }, 'en'), false)
   assert.equal(isConfirmedMissingImageRecord({ ...missing, cardNumber: '' }, 'en'), false)
 })
 
