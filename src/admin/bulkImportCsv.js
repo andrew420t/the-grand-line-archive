@@ -48,10 +48,20 @@ export function isBulkImportDuplicate(existing, candidate) {
 }
 
 
+export function validateBulkImportRequiredFields(row = {}) {
+  const issues = []
+  if (String(row.price_gbp ?? '').trim() === '') issues.push('Price required')
+  if (String(row.stock_quantity ?? '').trim() === '') issues.push('Quantity required')
+  if (String(row.condition ?? '').trim() === '') issues.push('Condition required')
+  return issues
+}
+
 export function validateBulkImportNumericFields(row = {}) {
   const issues = []
-  if (row.price_gbp !== '' && (!Number.isFinite(Number(row.price_gbp)) || Number(row.price_gbp) < 0)) issues.push('Invalid price')
-  if (row.stock_quantity !== '' && (!Number.isInteger(Number(row.stock_quantity)) || Number(row.stock_quantity) < 0)) issues.push('Invalid quantity')
+  const price = String(row.price_gbp ?? '').trim()
+  const quantity = String(row.stock_quantity ?? '').trim()
+  if (price && (!Number.isFinite(Number(price)) || Number(price) < 0)) issues.push('Invalid price')
+  if (quantity && (!Number.isInteger(Number(quantity)) || Number(quantity) < 0)) issues.push('Invalid quantity')
   for (const [field, label] of [['power', 'power'], ['cost', 'cost'], ['counter', 'counter']]) {
     const value = String(row[field] ?? '').trim()
     if (value && value !== '-' && (!Number.isFinite(Number(value)) || Number(value) < 0 || !Number.isInteger(Number(value)))) issues.push('Invalid ' + label)

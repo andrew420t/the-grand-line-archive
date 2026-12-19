@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseCsv, isBulkImportDuplicate, validateBulkImportNumericFields } from '../src/admin/bulkImportCsv.js'
+import { parseCsv, isBulkImportDuplicate, validateBulkImportNumericFields, validateBulkImportRequiredFields } from '../src/admin/bulkImportCsv.js'
 
 test('maps standard and extended card columns from the import CSV', () => {
   const rows = parseCsv(`Card Name,Card Number,Set Code,Counter,Trigger Text,Attributes
@@ -111,4 +111,19 @@ test('builds a clean CSV template with the supported import headers', async () =
   assert.equal(template.includes('preferCatalogueValue'), false)
   assert.equal(BULK_IMPORT_TEMPLATE_HEADERS.includes('catalogue_printing_key'), false)
   assert.equal(BULK_IMPORT_TEMPLATE_HEADERS.at(-1), 'attributes')
+})
+
+
+test('requires explicit price, quantity and condition before a CSV row can be imported', () => {
+  assert.deepEqual(validateBulkImportRequiredFields({ price_gbp: '', stock_quantity: '', condition: '' }), [
+    'Price required', 'Quantity required', 'Condition required',
+  ])
+  assert.deepEqual(validateBulkImportRequiredFields({ price_gbp: '0', stock_quantity: '0', condition: 'Near Mint' }), [])
+  assert.deepEqual(validateBulkImportRequiredFields({ price_gbp: '1.25', stock_quantity: '2', condition: 'Lightly Played' }), [])
+})
+
+test('does not treat absent price or quantity as valid numeric import values', () => {
+  assert.deepEqual(validateBulkImportRequiredFields({ condition: 'Near Mint' }), ['Price required', 'Quantity required'])
+  assert.deepEqual(validateBulkImportNumericFields({}), [])
+  assert.deepEqual(validateBulkImportNumericFields({ price_gbp: '-0.01', stock_quantity: '1.5' }), ['Invalid price', 'Invalid quantity'])
 })
