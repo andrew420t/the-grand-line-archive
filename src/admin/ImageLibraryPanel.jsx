@@ -575,8 +575,8 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
       <details className="image-library-disclosure image-library-diagnostics" onToggle={(event) => { if (event.currentTarget.open) loadCoverageReport() }}>
         <summary>
           <span className="image-library-disclosure__copy">
-            <strong>Advanced catalogue health</strong>
-            <small>Optional maintenance report: source freshness, set coverage and image-source gaps. It does not affect uploads or stock.</small>
+            <strong>Find missing card images</strong>
+            <small>Scan the catalogue, see which cards are missing images, and check for other known image references.</small>
           </span>
           <span className="image-library-disclosure__meta">Image finder <span aria-hidden="true">⌄</span></span>
         </summary>
@@ -622,10 +622,11 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
                           <strong>{item.setCode || 'Unassigned'} · {item.cardNumber}</strong>
                           <span>{item.name || ''} · {item.variantLabel || item.variant || 'Printing not specified'}</span>
                           <span>{item.printingKey || 'No printing key'} · {item.source || 'No source recorded'}</span>
+                           {(item.candidateResults || []).length > 0 && <div className="catalogue-health-candidates"><strong>Possible images found</strong>{item.candidateResults.map((candidate, index) => <p key={candidate.candidateUrl + index} className="muted-copy">{candidate.candidateKind || 'Candidate'} · {candidate.status}{candidate.candidateSource ? ' · ' + candidate.candidateSource : ''} · <a href={candidate.candidateUrl} target="_blank" rel="noreferrer">Open image</a></p>)}</div>}
                           <input type="url" aria-label={'Replacement image URL for ' + item.cardNumber} placeholder="Paste exact image URL (HTTPS)" value={auditRecoveryInputs[item.id] || ''} onChange={(event) => setAuditRecoveryInputs((current) => ({ ...current, [item.id]: event.target.value }))} />
                         </div>)}
                       </div>
-                      {!imageRecoveryImportEnabled && <p className="muted-copy" role="status">Import is locked unless this is a preview build connected to the dedicated Testing Supabase project and VITE_ENABLE_IMAGE_RECOVERY_IMPORT=true. Production builds can never enable this recovery import.</p>}
+                      {!imageRecoveryImportEnabled && <p className="muted-copy" role="status">Saving image references is currently disabled on the live site. Candidate discovery is read-only; saving a replacement changes the catalogue database and needs separate approval.</p>}
                       <button className="button button--outline" type="button" disabled={!!auditRecoveryProgress[language]} onClick={() => discoverMissingImageCandidates(language, languageReport.confirmedMissing)}>
                         {auditRecoveryProgress[language]?.mode === 'discovering' ? 'Checking indexed candidates ' + auditRecoveryProgress[language].completed + '/' + auditRecoveryProgress[language].total + '…' : 'Find possible images'}
                       </button>
