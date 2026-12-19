@@ -140,7 +140,10 @@ export function buildCatalogueImageCandidates(record) {
     if (candidateLanguage !== language) return
     if (descriptor?.cardKey && record?.cardKey && descriptor.cardKey !== record.cardKey) return
     if (descriptor?.cardNumber && record?.cardNumber && descriptor.cardNumber !== record.cardNumber) return
-    if (descriptor?.printingKey && kind === 'exact' && descriptor.printingKey !== record.printingKey) return
+    // An exact image must identify the same printing, not merely the same card.
+    // If the audited record has a printing key, a missing or different candidate
+    // key is insufficient evidence and must not be reported as an exact match.
+    if (kind === 'exact' && record?.printingKey && descriptor?.printingKey !== record.printingKey) return
     const identity = [url, kind, descriptor?.printingKey || ''].join(':')
     if (candidates.some((item) => item.identity === identity)) return
     candidates.push({
