@@ -213,6 +213,10 @@ export function resolveCatalogueImage({ printing, index = {}, printings = [], la
     imageUrl: imageUrls[0] || '',
     imageUrls,
     fallbackImageUrl: imageUrls[1] || '',
+    // Preserve the typed, language-scoped candidate descriptors for the
+    // Image Library audit. Without these, exact/alternate/base provenance is
+    // lost before the audit can discover and verify alternate candidates.
+    imageCandidates,
     source,
     usesBaseImageFallback,
     usesAlternateOfficialFallback,

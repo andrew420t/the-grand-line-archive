@@ -358,6 +358,52 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
     }
   }
 
+  const discoverMissingImageCandidates = async (language, records) => {
+    if (!['en', 'jp', 'cn'].includes(language) || auditRecoveryProgress[language]) return
+    const missingIds = new Set(records.filter((item) => isConfirmedMissingImageRecord(item, language)).map((item) => item.id))
+    if (!missingIds.size) return
+    setAuditRecoveryProgress((current) => ({ ...current, [language]: { completed: 0, total: missingIds.size, mode: 'discovering' } }))
+    setMatrixError('')
+    try {
+      // Rebuild the inventory so this action uses the latest source candidate
+      // descriptors, rather than relying on an older browser-persisted audit.
+      const inventory = await getCatalogueImageAuditInventory(language)
+      const candidates = inventory.records.filter((item) => missingIds.has(item.id))
+      let completed = 0
+      const refreshed = []
+      for (const record of candidates) {
+        const result = await auditCatalogueImageRecord(record, {
+          language, attempts: 2, timeoutMs: 12000, retryDelayMs: 400,
+        })
+        refreshed.push(result)
+        completed += 1
+        setAuditRecoveryProgress((current) => ({ ...current, [language]: { completed, total: candidates.length, mode: 'discovering' } }))
+        setAuditSessions((current) => {
+          const session = current[language] || {}
+          const byId = new Map((session.results || []).map((item) => [item.id, item]))
+          byId.set(result.id, result)
+          return { ...current, [language]: { ...session, results: [...byId.values()] } }
+        })
+      }
+      const exact = refreshed.filter((item) => item.status === IMAGE_CHECK_STATUS.EXACT_LOADED).length
+      const alternate = refreshed.filter((item) => item.status === IMAGE_CHECK_STATUS.ALTERNATIVE_LOADED).length
+      const fallback = refreshed.filter((item) => item.status === IMAGE_CHECK_STATUS.BASE_FALLBACK_LOADED).length
+      const withoutCandidates = refreshed.filter((item) => item.status === IMAGE_CHECK_STATUS.NO_REFERENCE || item.diagnostic === 'candidate-language-or-identity-unverified').length
+      setMatrixError(
+        candidates.length
+          ? 'Checked the catalogue\'s available image candidates for ' + refreshed.length + ' confirmed-missing record(s): ' +
+            exact + ' exact printing match(es), ' + alternate + ' same-card alternate(s), ' +
+            fallback + ' base-card fallback(s), ' + withoutCandidates + ' with no usable candidate. ' +
+            'This checks indexed catalogue/source references; it does not search the open web. Fallbacks are not exact-printing matches and were not imported.'
+          : 'No current catalogue inventory records matched the confirmed-missing audit IDs. Run a fresh image audit before trying candidate discovery again.'
+      )
+    } catch (discoveryError) {
+      setMatrixError(discoveryError.message || 'Automatic image candidate discovery failed.')
+    } finally {
+      setAuditRecoveryProgress((current) => ({ ...current, [language]: null }))
+    }
+  }
+
   const importConfirmedMissingImages = async (language, records) => {
     if (!imageRecoveryImportEnabled) {
       setMatrixError('Image recovery import is disabled until the preview is explicitly configured for Testing Supabase.')
@@ -574,8 +620,11 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
                         </div>)}
                       </div>
                       {!imageRecoveryImportEnabled && <p className="muted-copy" role="status">Import is locked unless this is a preview build connected to the dedicated Testing Supabase project and VITE_ENABLE_IMAGE_RECOVERY_IMPORT=true. Production builds can never enable this recovery import.</p>}
+                      <button className="button button--outline" type="button" disabled={!!auditRecoveryProgress[language]} onClick={() => discoverMissingImageCandidates(language, languageReport.confirmedMissing)}>
+                        {auditRecoveryProgress[language]?.mode === 'discovering' ? 'Searching image candidates ' + auditRecoveryProgress[language].completed + '/' + auditRecoveryProgress[language].total + '…' : 'Find and verify available image candidates'}
+                      </button>
                       <button className="button button--outline" type="button" disabled={!imageRecoveryImportEnabled || !!auditRecoveryProgress[language] || !(selectedRecoveryIds[language] || []).some((id) => languageReport.confirmedMissing.some((item) => item.id === id && String(auditRecoveryInputs[item.id] || '').trim()))} onClick={() => importConfirmedMissingImages(language, languageReport.confirmedMissing)}>
-                        {auditRecoveryProgress[language] ? 'Verifying and importing ' + auditRecoveryProgress[language].completed + '/' + auditRecoveryProgress[language].total + '…' : 'Import verified missing images (' + (selectedRecoveryIds[language] || []).length + ')'}
+                        {auditRecoveryProgress[language]?.mode !== 'discovering' && auditRecoveryProgress[language] ? 'Verifying and importing ' + auditRecoveryProgress[language].completed + '/' + auditRecoveryProgress[language].total + '…' : 'Import verified missing images (' + (selectedRecoveryIds[language] || []).length + ')'}
                       </button>
                     </> : <p className="muted-copy">No confirmed missing images recorded in this session.</p>}
                   </details>
