@@ -331,5 +331,5 @@ export function isConfirmedMissingImageRecord(record, language) {
   const recordLanguage = record?.languageCode || record?.language || ''
   return recordLanguage === language && ['en', 'jp', 'cn'].includes(language) &&
     record?.status === IMAGE_CHECK_STATUS.MISSING && Boolean(record?.cardNumber) &&
-    Boolean(record?.printingKey || record?.id)
+    Boolean(record?.printingKey)
 }
