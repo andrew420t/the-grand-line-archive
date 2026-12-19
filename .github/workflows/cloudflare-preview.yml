@@ -31,11 +31,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build isolated demo preview
+      - name: Build isolated preview with Testing image source
         run: npm run build
         env:
           WORKERS_CI: "1"
           WORKERS_CI_BRANCH: ${{ github.head_ref }}
+          # This is the public project URL for the dedicated Testing project.
+          # Never substitute the Production Supabase URL in a preview build.
+          VITE_PREVIEW_SUPABASE_URL: https://ehzqsnfkmwphyllhaqhe.supabase.co
 
       - name: Check dedicated preview deployment credentials
         id: preview-secrets
@@ -60,9 +63,13 @@ jobs:
           cat > wrangler-preview.jsonc <<EOF
           {
             "name": "grand-line-archive-preview-pr-${PR_NUMBER}",
+            "main": "./src/worker.js",
             "compatibility_date": "2026-11-30",
             "assets": {
-              "directory": "./dist"
+              "directory": "./dist",
+              "binding": "ASSETS",
+              "not_found_handling": "single-page-application",
+              "run_worker_first": ["/_card-image/*"]
             }
           }
           EOF
