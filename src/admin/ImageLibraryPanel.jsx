@@ -333,7 +333,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
           language: language === 'jp' ? 'Japanese' : language === 'cn' ? 'Chinese (CN)' : 'English',
           set_code: record.setCode || '',
           variant_label: record.variantLabel || record.variant || '',
-          reference_printing_key: record.printingKey || '',
+          reference_printing_key: record.printingKey,
           reference_image_url: correctedRecord.imageUrl,
           reference_image_source: 'Administrator-corrected image reference',
         },
