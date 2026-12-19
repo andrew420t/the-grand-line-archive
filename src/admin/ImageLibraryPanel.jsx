@@ -21,7 +21,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
   const deleteLock = useRef(false)
   const imageListRequestId = useRef(0)
   const referenceRequestId = useRef(0)
-  const matrixCheckLock = useRef({ en: false, jp: false })
+  const matrixCheckLock = useRef({ en: false, jp: false, cn: false })
   const auditPauseState = useRef({ en: false, jp: false })
   const retryLock = useRef({ en: false, jp: false })
   const donSetSaveLock = useRef(false)
