@@ -581,11 +581,12 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
           <span className="image-library-disclosure__meta">Image finder <span aria-hidden="true">⌄</span></span>
         </summary>
         <section className="catalogue-health-panel">
-          <div className="photo-studio__heading"><div><p className="eyebrow">REFERENCE CATALOGUE</p><h3>Catalogue source health</h3></div></div>
-          <p className="muted-copy">This report describes metadata in the source feed; it is not a live test of every image file. Actual image loading is counted in the reference gallery.</p>
+          <div className="photo-studio__heading"><div><p className="eyebrow">IMAGE FINDER · STEP 1</p><h3>Scan the card catalogue</h3></div></div>
+          <p className="muted-copy">Choose one language, or scan all three. Wait for a scan to finish before using its missing-image count. This checks image references already indexed by the catalogue.</p>
+          <div className="catalogue-reference-actions"><button className="button button--gold" type="button" disabled={matrixRunning} onClick={runAllLanguageAudits}>{matrixRunning ? 'Scanning catalogue…' : 'Scan all three languages'}</button></div>
           <div className="catalogue-health-unassigned">
-            <h4>Complete available catalogue image audit</h4>
-            <p className="muted-copy">Runs independently for the selected language across every available gallery catalogue entry, including records without image URLs. These totals describe discovered catalogue records, not authoritative expected set coverage. This first pass verifies each record's primary image reference; alternate/base fallback verification is a separate follow-up.</p>
+            <h4>Or scan one language</h4>
+            <p className="muted-copy">Each language has separate results. You only need to scan the language you want to repair.</p>
             <div className="catalogue-reference-actions">
               <button className="button button--outline" type="button" disabled={matrixRunning} onClick={() => runReferenceMatrixCheck('en')}>{matrixRunning ? 'Scanning…' : 'Scan English'}</button>
               <button className="button button--outline" type="button" disabled={matrixRunning} onClick={() => runReferenceMatrixCheck('jp')}>{matrixRunning ? 'Scanning…' : 'Scan Japanese'}</button>
