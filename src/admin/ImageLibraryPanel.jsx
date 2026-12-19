@@ -21,7 +21,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
   const deleteLock = useRef(false)
   const imageListRequestId = useRef(0)
   const referenceRequestId = useRef(0)
-  const matrixCheckLock = useRef({ en: false, jp: false })
+  const matrixCheckLock = useRef({ en: false, jp: false, cn: false })
   const auditPauseState = useRef({ en: false, jp: false })
   const retryLock = useRef({ en: false, jp: false })
   const donSetSaveLock = useRef(false)
@@ -59,16 +59,17 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
   const [loadedReferenceIds, setLoadedReferenceIds] = useState([])
   const [referenceImageIndexes, setReferenceImageIndexes] = useState({})
   const [matrixRunning, setMatrixRunning] = useState(false)
-  const [selectedAuditIds, setSelectedAuditIds] = useState({ en: [], jp: [] })
-  const [auditRetryProgress, setAuditRetryProgress] = useState({ en: null, jp: null })
+  const [selectedAuditIds, setSelectedAuditIds] = useState({ en: [], jp: [], cn: [] })
+  const [auditRetryProgress, setAuditRetryProgress] = useState({ en: null, jp: null, cn: null })
   const [auditCorrectionInputs, setAuditCorrectionInputs] = useState({})
-  const [auditFilters, setAuditFilters] = useState({ en: {}, jp: {} })
+  const [auditFilters, setAuditFilters] = useState({ en: {}, jp: {}, cn: {} })
   const [auditSessions, setAuditSessions] = useState(() => {
     const saved = readPersistentDraft(user?.id, 'image-audit-sessions', {
       en: { status: 'idle', results: [], total: 0, completed: 0, retryCount: 0, history: [], lastRunAt: null },
       jp: { status: 'idle', results: [], total: 0, completed: 0, retryCount: 0, history: [], lastRunAt: null },
+      cn: { status: 'idle', results: [], total: 0, completed: 0, retryCount: 0, history: [], lastRunAt: null },
     })
-    return Object.fromEntries(['en', 'jp'].map((language) => {
+    return Object.fromEntries(['en', 'jp', 'cn'].map((language) => {
       const session = saved?.[language] || { status: 'idle', results: [], total: 0, completed: 0, retryCount: 0, history: [], lastRunAt: null }
       return [language, { ...session, status: session.status === 'running' ? 'paused' : session.status }]
     }))
@@ -205,7 +206,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
   }, [user?.id, auditSessions])
 
   const runReferenceMatrixCheck = async (language, resume = false) => {
-    if (!['en', 'jp'].includes(language) || matrixCheckLock.current[language]) return
+    if (!['en', 'jp', 'cn'].includes(language) || matrixCheckLock.current[language]) return
     matrixCheckLock.current[language] = true
     auditPauseState.current[language] = false
     setMatrixRunning(true); setMatrixError('')
@@ -252,7 +253,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
       setAuditSessions((current) => ({ ...current, [language]: { ...current[language], status: 'error', errorSummary: checkError.message || 'Audit failed' } }))
     } finally {
       matrixCheckLock.current[language] = false
-      setMatrixRunning(matrixCheckLock.current.en || matrixCheckLock.current.jp)
+      setMatrixRunning(matrixCheckLock.current.en || matrixCheckLock.current.jp || matrixCheckLock.current.cn)
     }
   }
 
@@ -323,7 +324,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
         form: {
           card_number: record.cardNumber,
           name: record.name || record.cardNumber,
-          language: language === 'jp' ? 'Japanese' : 'English',
+          language: language === 'jp' ? 'Japanese' : language === 'cn' ? 'Chinese (CN)' : 'English',
           set_code: record.setCode || '',
           variant_label: record.variantLabel || record.variant || '',
           reference_printing_key: record.printingKey || '',
@@ -466,11 +467,12 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
             <div className="catalogue-reference-actions">
               <button className="button button--outline" type="button" disabled={matrixRunning} onClick={() => runReferenceMatrixCheck('en')}>{matrixRunning ? 'Auditing…' : 'Run English audit'}</button>
               <button className="button button--outline" type="button" disabled={matrixRunning} onClick={() => runReferenceMatrixCheck('jp')}>{matrixRunning ? 'Auditing…' : 'Run Japanese audit'}</button>
+              <button className="button button--outline" type="button" disabled={matrixRunning} onClick={() => runReferenceMatrixCheck('cn')}>{matrixRunning ? 'Auditing…' : 'Run Chinese audit'}</button>
             </div>
             <div className="catalogue-reference-actions">
-              {['en', 'jp'].map((language) => {
+              {['en', 'jp', 'cn'].map((language) => {
                 const session = auditSessions[language] || {}
-                const label = language === 'en' ? 'English' : 'Japanese'
+                const label = language === 'en' ? 'English' : language === 'jp' ? 'Japanese' : 'Chinese (CN)'
                 const counts = buildImageAuditSummary(session.results || [], session.total || 0).counts
                 const filter = auditFilters[language] || {}
                 const valuesFor = (field) => [...new Set((session.results || []).map((item) => item[field]).filter(Boolean))].sort()
