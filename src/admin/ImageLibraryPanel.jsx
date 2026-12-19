@@ -388,10 +388,14 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
       const exact = refreshed.filter((item) => item.status === IMAGE_CHECK_STATUS.EXACT_LOADED).length
       const alternate = refreshed.filter((item) => item.status === IMAGE_CHECK_STATUS.ALTERNATIVE_LOADED).length
       const fallback = refreshed.filter((item) => item.status === IMAGE_CHECK_STATUS.BASE_FALLBACK_LOADED).length
+      const withoutCandidates = refreshed.filter((item) => item.status === IMAGE_CHECK_STATUS.NO_REFERENCE || item.diagnostic === 'candidate-language-or-identity-unverified').length
       setMatrixError(
-        'Automatic candidate search checked ' + refreshed.length + ' confirmed-missing record(s): ' +
-        exact + ' exact printing match(es), ' + alternate + ' same-card alternate(s), ' +
-        fallback + ' base-card fallback(s). Fallbacks are not exact-printing matches and were not imported.'
+        candidates.length
+          ? 'Checked the catalogue\'s available image candidates for ' + refreshed.length + ' confirmed-missing record(s): ' +
+            exact + ' exact printing match(es), ' + alternate + ' same-card alternate(s), ' +
+            fallback + ' base-card fallback(s), ' + withoutCandidates + ' with no usable candidate. ' +
+            'This checks indexed catalogue/source references; it does not search the open web. Fallbacks are not exact-printing matches and were not imported.'
+          : 'No current catalogue inventory records matched the confirmed-missing audit IDs. Run a fresh image audit before trying candidate discovery again.'
       )
     } catch (discoveryError) {
       setMatrixError(discoveryError.message || 'Automatic image candidate discovery failed.')
@@ -617,7 +621,7 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
                       </div>
                       {!imageRecoveryImportEnabled && <p className="muted-copy" role="status">Import is locked unless this is a preview build connected to the dedicated Testing Supabase project and VITE_ENABLE_IMAGE_RECOVERY_IMPORT=true. Production builds can never enable this recovery import.</p>}
                       <button className="button button--outline" type="button" disabled={!!auditRecoveryProgress[language]} onClick={() => discoverMissingImageCandidates(language, languageReport.confirmedMissing)}>
-                        {auditRecoveryProgress[language]?.mode === 'discovering' ? 'Searching image candidates ' + auditRecoveryProgress[language].completed + '/' + auditRecoveryProgress[language].total + '…' : 'Find missing images automatically'}
+                        {auditRecoveryProgress[language]?.mode === 'discovering' ? 'Searching image candidates ' + auditRecoveryProgress[language].completed + '/' + auditRecoveryProgress[language].total + '…' : 'Find and verify available image candidates'}
                       </button>
                       <button className="button button--outline" type="button" disabled={!imageRecoveryImportEnabled || !!auditRecoveryProgress[language] || !(selectedRecoveryIds[language] || []).some((id) => languageReport.confirmedMissing.some((item) => item.id === id && String(auditRecoveryInputs[item.id] || '').trim()))} onClick={() => importConfirmedMissingImages(language, languageReport.confirmedMissing)}>
                         {auditRecoveryProgress[language]?.mode !== 'discovering' && auditRecoveryProgress[language] ? 'Verifying and importing ' + auditRecoveryProgress[language].completed + '/' + auditRecoveryProgress[language].total + '…' : 'Import verified missing images (' + (selectedRecoveryIds[language] || []).length + ')'}
