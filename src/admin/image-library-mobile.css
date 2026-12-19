@@ -1,0 +1,127 @@
+/* Card Health Audit: prevent long diagnostics and controls from forcing
+   the admin panel wider than a phone viewport. */
+.image-library-panel,
+.image-library-panel .catalogue-health-panel,
+.image-library-panel .catalogue-health-unassigned,
+.image-library-panel .catalogue-health-missing,
+.image-library-panel .catalogue-health-table,
+.image-library-panel .catalogue-health-row {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.image-library-panel .catalogue-health-panel,
+.image-library-panel .catalogue-health-unassigned,
+.image-library-panel .catalogue-health-row {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.image-library-panel .catalogue-health-guide__steps {
+  max-width: 100%;
+  padding-left: 1.35rem;
+  margin: 12px 0 0;
+}
+
+.image-library-panel .catalogue-health-guide__steps li {
+  padding-left: 0.15rem;
+  margin: 0 0 0.9rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.image-library-panel .catalogue-health-guide__steps strong {
+  color: var(--cream);
+}
+
+.image-library-panel .catalogue-reference-actions {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.image-library-panel .catalogue-reference-actions > button,
+.image-library-panel .catalogue-reference-actions > a,
+.image-library-panel .catalogue-reference-actions > label {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.image-library-panel .catalogue-health-row > *,
+.image-library-panel .catalogue-health-row input,
+.image-library-panel .catalogue-health-row select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  .image-library-panel,
+  .image-library-panel .catalogue-health-panel,
+  .image-library-panel .catalogue-health-panel > *,
+  .image-library-panel .catalogue-health-unassigned,
+  .image-library-panel .catalogue-health-unassigned > *,
+  .image-library-panel .catalogue-health-missing,
+  .image-library-panel .catalogue-health-table {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .image-library-panel .catalogue-health-panel p,
+  .image-library-panel .catalogue-health-panel summary,
+  .image-library-panel .catalogue-health-unassigned p,
+  .image-library-panel .catalogue-health-row span,
+  .image-library-panel .catalogue-health-row strong {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .image-library-panel .catalogue-reference-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+    align-items: stretch;
+  }
+
+  .image-library-panel .catalogue-reference-actions > button,
+  .image-library-panel .catalogue-reference-actions > a,
+  .image-library-panel .catalogue-reference-actions > label {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .image-library-panel .catalogue-reference-actions button {
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .image-library-panel .catalogue-health-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .image-library-panel .catalogue-health-row input[type="url"],
+  .image-library-panel .catalogue-health-row input:not([type="checkbox"]),
+  .image-library-panel .catalogue-health-row select {
+    width: 100%;
+  }
+
+  .image-library-panel .catalogue-health-guide__steps {
+    padding-left: 1.2rem;
+    font-size: 0.94rem;
+  }
+
+  .image-library-panel .catalogue-health-guide__steps li {
+    padding-right: 2px;
+    margin-bottom: 1rem;
+  }
+
+  .image-library-panel .catalogue-health-missing > summary {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
