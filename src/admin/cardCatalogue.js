@@ -831,6 +831,7 @@ export async function getCatalogueImageGallery({
           imageUrl: imageUrls[0] || '',
           imageUrls,
           fallbackImageUrl: imageUrls[1] || '',
+          imageCandidates: imageReference.imageCandidates || [],
           source: imageReference.source,
           usesBaseImageFallback: Boolean(imageReference.usesBaseImageFallback),
           usesAlternateOfficialFallback: Boolean(imageReference.usesAlternateOfficialFallback),
