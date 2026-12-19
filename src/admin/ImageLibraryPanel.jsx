@@ -4,7 +4,7 @@ import { deleteLibraryPhoto, listLibraryPhotos, uploadLibraryPhotos } from './pr
 import { getCatalogueCoverageReport, getCatalogueImageAuditInventory, getCatalogueImageGallery, saveCatalogueOverride, saveDonCardSetOverride } from './cardCatalogue'
 import { loadAdminLibraryFileDraft, saveAdminLibraryFileDraft } from './adminDraftStorage'
 import { readPersistentDraft, savePersistentDraft } from './persistentDraftStorage'
-import { auditCatalogueImageRecord, buildImageAuditSummary, buildImageAuditLanguageReport, createCorrectedImageAuditRecord, IMAGE_CHECK_STATUS, runResumableCatalogueAudit } from './imageAuditUtils.js'
+import { auditCatalogueImageRecord, buildImageAuditSummary, buildImageAuditLanguageReport, createCorrectedImageAuditRecord, isConfirmedMissingImageRecord, IMAGE_CHECK_STATUS, runResumableCatalogueAudit } from './imageAuditUtils.js'
 
 const DON_SET_OPTIONS = [
   ...Array.from({ length: 18 }, (_, index) => 'OP-' + String(index + 1).padStart(2, '0')),
@@ -358,9 +358,8 @@ export default function ImageLibraryPanel({ user, onAddCard }) {
   const importConfirmedMissingImages = async (language, records) => {
     const selectedIds = new Set(selectedRecoveryIds[language] || [])
     const eligible = records.filter((item) =>
-      selectedIds.has(item.id) && item.status === IMAGE_CHECK_STATUS.MISSING &&
-      (item.languageCode || item.language) === language && item.cardNumber &&
-      (item.printingKey || item.id) && String(auditRecoveryInputs[item.id] || '').trim()
+      selectedIds.has(item.id) && isConfirmedMissingImageRecord(item, language) &&
+      String(auditRecoveryInputs[item.id] || '').trim()
     )
     if (!eligible.length || auditRecoveryProgress[language]) return
     setAuditRecoveryProgress((current) => ({ ...current, [language]: { completed: 0, total: eligible.length } }))
