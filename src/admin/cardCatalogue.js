@@ -269,7 +269,7 @@ export async function findCatalogueMatches(cardNumber) {
             printingKey: '',
             cardNumber: requestedNumber,
             language: override.language,
-            languageCode: override.language === 'Japanese' ? 'jp' : 'en',
+            languageCode: override.language === 'Japanese' ? 'jp' : override.language === 'Chinese (CN)' ? 'cn' : 'en',
             category: details.card_type || 'character',
             colors: details.color || '',
             cost: details.cost ?? '',
